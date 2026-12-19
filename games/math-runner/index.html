@@ -64,8 +64,9 @@
   .ghost-btn{padding:13px;border-radius:15px;background:var(--card);border:1px solid var(--line);
     color:#dbe3ff;font-size:14px;font-weight:700;transition:.18s;}
   .ghost-btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.24);color:#fff;}
-  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
-  .btn-row > :only-child{grid-column:1 / -1;}              /* 只剩一个按钮时占满整行 */
+  /* 用弹性排布：两个按钮平分一行；有一个被藏起来（hidden）时，剩下的那个自动占满整行 */
+  .btn-row{display:flex;gap:10px;margin-top:10px;}
+  .btn-row > *{flex:1 1 0;min-width:0;}
   .menu-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
 
   /* ---------- 主页 ---------- */
