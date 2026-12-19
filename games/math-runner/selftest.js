@@ -7,6 +7,7 @@
  * 做法是从 index.html 里把 PURE_START 到 PURE_END 之间的代码【原样抽出来运行】，
  * 不是另抄一份。然后对每个知识点、每一关、每种题型大量出题，逐条核对：
  *   1. 结构：9 个知识点 × 10 关，关卡里引用的题型都存在，题型都被用到
+ *      形状：每种题型按名字另写一遍要求（见下面的 SHAPE 表），出的题必须符合
  *   2. 答案：是题目算式的真实结果，不是负数；有余数的题 商≥1、0<余数<除数
  *   3. 分步过程：每一步「A 运算 B = C」都真的成立，最后一步的数就是答案
  *   4. 提示：第一次答错时给的提示里不出现答案（两个数位以上的答案）
@@ -126,6 +127,121 @@ function checkProblem(pr, where){
   }
   ok(pr.par >= 3 && pr.par <= 30, where + ' 目标用时超出范围 ' + pr.par);
 }
+
+/* ---------- 1b. 每种题型出的题，形状对不对 ---------- */
+/* 下面这张表是按每种题型的「名字」另外写的一遍要求，和出题代码各写各的、互不照抄。
+   出题代码要是不小心出了别的形状（曾经把「整十数乘整十数」出成了 100 × 4），这里会变红。 */
+section('1b. 每种题型的形状（按题型名字另写的一遍要求）');
+const d1 = n => n % 10, t1 = n => Math.floor(n / 10) % 10;
+const between = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+const mul10 = n => between(n, 10, 90) && n % 10 === 0;              /* 整十数 */
+const mul100 = n => between(n, 100, 900) && n % 100 === 0;          /* 整百数 */
+const noZero = n => d1(n) !== 0;                                     /* 个位不是 0 */
+const in9 = n => between(n, 2, 9);
+const f2 = n => n === 2 || n === 3, f45 = n => n === 4 || n === 5;
+const cnt = (fn, a, b, lo, hi) => { const c = fn(a, b); return c >= lo && (hi == null || c <= hi); };
+const SHAPE = {
+  a10:  p => between(p.a, 1, 9) && between(p.b, 1, 9) && p.a <= p.b && p.a + p.b <= 10,
+  s10:  p => between(p.a, 2, 10) && between(p.b, 1, 9) && p.b < p.a,
+  a20n: p => between(p.a, 10, 18) && between(p.b, 1, 9) && p.a + p.b <= 20 && d1(p.a) + p.b < 10,
+  a20c: p => between(p.a, 2, 9) && between(p.b, 2, 9) && p.a <= p.b && p.a + p.b >= 10,
+  s20n: p => between(p.a, 11, 20) && between(p.b, 1, 9) && d1(p.a) >= p.b,
+  s20b: p => between(p.a, 11, 18) && between(p.b, 2, 9) && d1(p.a) < p.b,
+  t10a: p => mul10(p.a) && mul10(p.b) && p.a + p.b <= 100,
+  t10s: p => mul10(p.a) && mul10(p.b) && p.b < p.a,
+  a2d1n: p => between(p.a, 11, 99) && between(p.b, 2, 9) && d1(p.a) + p.b < 10,
+  a2d1c: p => between(p.a, 11, 98) && between(p.b, 2, 9) && d1(p.a) > 0 && d1(p.a) + p.b >= 10 && p.a + p.b <= 100,
+  s2d1n: p => between(p.a, 12, 99) && between(p.b, 2, 9) && d1(p.a) >= p.b,
+  s2d1b: p => between(p.a, 21, 99) && between(p.b, 2, 9) && d1(p.a) > 0 && d1(p.a) < p.b,
+  a2d2n: p => between(p.a, 11, 84) && between(p.b, 11, 89) && noZero(p.a) && noZero(p.b) && d1(p.a) + d1(p.b) < 10 && p.a + p.b < 100,
+  a2d2c: p => between(p.a, 11, 89) && between(p.b, 11, 89) && noZero(p.a) && noZero(p.b) && d1(p.a) + d1(p.b) >= 10 && p.a + p.b <= 100,
+  s2d2n: p => between(p.a, 21, 99) && between(p.b, 11, 89) && p.a > p.b && noZero(p.a) && noZero(p.b) && d1(p.a) >= d1(p.b),
+  s2d2b: p => between(p.a, 21, 99) && between(p.b, 11, 89) && p.a > p.b && noZero(p.a) && noZero(p.b) && d1(p.a) < d1(p.b),
+  m9a:  p => in9(p.a) && in9(p.b) && (f2(p.a) || f2(p.b)),
+  m9b:  p => in9(p.a) && in9(p.b) && (f45(p.a) || f45(p.b)) && !f2(p.a) && !f2(p.b),
+  m9c:  p => in9(p.a) && in9(p.b) && (p.a === 6 || p.b === 6),
+  m9d:  p => in9(p.a) && in9(p.b) && (p.a === 7 || p.b === 7),
+  m9e:  p => in9(p.a) && in9(p.b) && (p.a === 8 || p.b === 8),
+  m9f:  p => in9(p.a) && in9(p.b) && (p.a === 9 || p.b === 9),
+  m9:   p => in9(p.a) && in9(p.b),
+  h100a: p => mul100(p.a) && mul100(p.b) && p.a + p.b <= 900,
+  h100s: p => mul100(p.a) && mul100(p.b) && p.b < p.a,
+  ht:   p => (p.op === '+' || p.op === '-') && p.a % 10 === 0 && between(p.a / 10, 11, 99) && d1(p.a / 10) > 0 &&
+              (mul10(p.b) || (p.b % 100 === 0 && between(p.b, 100, 800))),
+  a3d2n: p => between(p.a, 100, 999) && between(p.b, 10, 99) && noZero(p.a) && noZero(p.b) && d1(p.a) + d1(p.b) < 10 && t1(p.a) + t1(p.b) < 10 && p.a + p.b <= 999,
+  a3d2c: p => between(p.a, 100, 999) && between(p.b, 10, 99) && noZero(p.a) && noZero(p.b) && d1(p.a) + d1(p.b) >= 10 && p.a + p.b <= 999,
+  s3d2n: p => between(p.a, 101, 999) && between(p.b, 10, 99) && noZero(p.a) && noZero(p.b) && d1(p.a) >= d1(p.b) && t1(p.a) >= t1(p.b),
+  s3d2b: p => between(p.a, 101, 999) && between(p.b, 10, 99) && noZero(p.a) && noZero(p.b) && d1(p.a) < d1(p.b),
+  a3d3n: p => between(p.a, 100, 899) && between(p.b, 100, 899) && cnt(E.carryCount, p.a, p.b, 0, 0) && p.a + p.b <= 999,
+  a3d3c: p => between(p.a, 100, 998) && between(p.b, 100, 998) && cnt(E.carryCount, p.a, p.b, 1, 1) && p.a + p.b <= 1998,
+  a3d3cc: p => between(p.a, 100, 998) && between(p.b, 100, 998) && cnt(E.carryCount, p.a, p.b, 2) && p.a + p.b <= 1998,
+  s3d3n: p => between(p.a, 101, 999) && between(p.b, 100, 998) && p.a > p.b && cnt(E.borrowCount, p.a, p.b, 0, 0),
+  s3d3b: p => between(p.a, 101, 999) && between(p.b, 100, 998) && p.a > p.b && cnt(E.borrowCount, p.a, p.b, 1, 1),
+  s3d3bb: p => between(p.a, 101, 999) && between(p.b, 100, 998) && p.a > p.b && cnt(E.borrowCount, p.a, p.b, 2),
+  m10x1: p => mul10(p.a) && between(p.b, 2, 9),
+  m100x1: p => mul100(p.a) && between(p.b, 2, 9),
+  m2d1n: p => between(p.a, 11, 99) && between(p.b, 2, 9) && noZero(p.a) && d1(p.a) * p.b < 10 && t1(p.a) * p.b < 10,
+  m2d1c1: p => between(p.a, 11, 99) && between(p.b, 2, 9) && noZero(p.a) && d1(p.a) * p.b >= 10 && p.a * p.b < 100,
+  m2d1c2: p => between(p.a, 11, 99) && between(p.b, 2, 9) && noZero(p.a) && p.a * p.b >= 100,
+  mhtx1: p => p.a % 10 === 0 && between(p.a / 10, 11, 99) && between(p.b, 2, 9) && d1(p.a / 10) > 0 && d1(p.a / 10) * p.b < 10 && t1(p.a / 10) * p.b < 10,
+  cadd: p => between(p.a, 11, 49) && between(p.b, 11, 49) && [4, 6, 7, 8, 9, 10, 20, 30].includes(p.c) && p.a + p.b + p.c <= 111,
+  cas:  p => between(p.a, 12, 79) && between(p.b, 12, 79) && between(p.c, 11, 59) && p.c !== p.b && p.a + p.b - p.c >= 10 && p.a + p.b - p.c <= 90,
+  madd: p => in9(p.a) && in9(p.b) && between(p.c, 2, 30),
+  msub: p => between(p.a, 3, 9) && in9(p.b) && p.c >= 2 && p.c <= Math.min(30, p.a * p.b - 1),
+  am:   p => between(p.a, 2, 30) && in9(p.b) && in9(p.c) && p.a + p.b * p.c <= 99,
+  sm:   p => between(p.a - p.b * p.c, 1, 30) && in9(p.b) && in9(p.c),
+  paren: p => p.plus ? between(p.a, 2, 20) && between(p.b, 2, 20) && p.a + p.b <= 30 && in9(p.c) && (p.a + p.b) * p.c <= 200
+                     : between(p.a, 5, 30) && between(p.b, 1, 29) && p.b < p.a && p.a - p.b >= 2 && in9(p.c) && (p.a - p.b) * p.c <= 200,
+  d9l:  p => between(p.a, 2, 5) && in9(p.b),
+  d9h:  p => between(p.a, 6, 9) && in9(p.b),
+  d9:   p => in9(p.a) && in9(p.b),
+  d9rs: p => between(p.a, 3, 20) && between(p.b, 2, 5) && p.a > p.b && p.a % p.b >= 1,
+  d9r:  p => between(p.a, 5, 60) && in9(p.b) && p.a > p.b && p.a % p.b >= 1,
+  m10x10: p => mul10(p.a) && mul10(p.b),
+  m2d2t: p => between(p.a, 12, 99) && noZero(p.a) && mul10(p.b) && p.b >= 20,
+  m2d2e: p => between(p.a, 11, 33) && between(p.b, 11, 33) && noZero(p.a) && noZero(p.b),
+  m2d2:  p => between(p.a, 12, 98) && between(p.b, 12, 98) && noZero(p.a) && noZero(p.b)
+};
+ok(Object.keys(SHAPE).length === Object.keys(E.KINDS).length,
+  '形状表里写了 ' + Object.keys(SHAPE).length + ' 种题型的要求，出题代码里有 ' + Object.keys(E.KINDS).length + ' 种');
+let shapeBad = 0;
+Object.keys(E.KINDS).forEach(k => {
+  if (!SHAPE[k]){ ok(false, '题型 ' + k + ' 在形状表里没有写要求（新增题型必须补上）'); return; }
+  let bad = 0, sample = '';
+  E.poolOf(k).forEach(p => { if (!SHAPE[k](p)){ bad++; if (!sample) sample = JSON.stringify(p); } });
+  ok(bad === 0, '题型 ' + k + '（' + E.KINDS[k].sub + '）有 ' + bad + ' 道题的形状不对，例如 ' + sample);
+  shapeBad += bad;
+});
+console.log('  ' + Object.keys(E.KINDS).length + ' 种题型的题都符合各自的名字；形状不对的题 ' + shapeBad + ' 道');
+
+/* ---------- 1c. 名字里写「进位 / 不进位 / 退位 / 不退位」的，每道题都要名实相符 ---------- */
+section('1c. 名字里写进位、退位的，每道题都要名实相符');
+let nameKinds = 0, nameBad = 0;
+Object.keys(E.KINDS).forEach(k => {
+  const fam = E.KINDS[k].fam, lab = E.KIND_LABEL[k] || E.KINDS[k].sub;
+  let rule = null;
+  if (fam === 'add' || fam === 'sub'){
+    const fn = fam === 'add' ? E.carryCount : E.borrowCount, word = fam === 'add' ? '进位' : '退位';
+    if (lab.includes('不' + word)) rule = p => fn(p.a, p.b) === 0;
+    else if (lab.includes('连续' + word)) rule = p => fn(p.a, p.b) >= 2;
+    else if (lab.includes(word)) rule = p => fn(p.a, p.b) >= 1;
+  } else if (fam === 'm2d1'){
+    const carries = p => d1(p.a) * p.b >= 10 || t1(p.a) * p.b >= 10;       /* 个位或十位乘满十，要向前一位进 */
+    if (lab.includes('不进位')) rule = p => !carries(p);
+    else if (lab.includes('不过百')) rule = p => carries(p) && p.a * p.b < 100;
+    else if (lab.includes('进到百位')) rule = p => p.a * p.b >= 100;
+    else if (lab.includes('进位')) rule = carries;
+  } else if (lab === '凑十法') rule = p => d1(p.a) + d1(p.b) >= 10;
+  else if (lab === '破十法') rule = p => d1(p.a) < p.b;
+  if (!rule) return;
+  nameKinds++;
+  let bad = 0, sample = '';
+  E.poolOf(k).forEach(p => { if (!rule(p)){ bad++; if (!sample) sample = JSON.stringify(p); } });
+  ok(bad === 0, '题型 ' + k + '（' + lab + '）有 ' + bad + ' 道题名不副实，例如 ' + sample);
+  nameBad += bad;
+});
+ok(nameKinds >= 15, '按名字定规则的题型应有十来种以上，实际只有 ' + nameKinds + ' 种（是不是名字改了？）');
+console.log('  ' + nameKinds + ' 种题型的名字里写了进位、退位或凑十、破十；名不副实的题 ' + nameBad + ' 道');
 
 /* ---------- 2～5. 每种题型把整套题都过一遍 ---------- */
 section('2～5. 每种题型的每一道题');

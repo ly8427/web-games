@@ -65,6 +65,7 @@
     color:#dbe3ff;font-size:14px;font-weight:700;transition:.18s;}
   .ghost-btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.24);color:#fff;}
   .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+  .btn-row > :only-child{grid-column:1 / -1;}              /* 只剩一个按钮时占满整行 */
   .menu-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
 
   /* ---------- 主页 ---------- */
@@ -997,8 +998,11 @@ function d9rDiag(n, d, wrong){
 /* ---------- 题型登记 ---------- */
 const R = (lo, hi) => { const r = []; for (let i = lo; i <= hi; i++) r.push(i); return r; };
 function CB(A, B, f){ const o = []; for (const a of A) for (const b of B) if (!f || f(a, b)) o.push({ a, b }); return o; }
+/* 把一组数变成整十 / 整百：带 ab 的两个数都变（整十数加整十数、整十数乘整十数），不带的只变第一个数 */
 const x10 = arr => arr.map(p => ({ a: p.a * 10, b: p.b }));
+const x10ab = arr => arr.map(p => ({ a: p.a * 10, b: p.b * 10 }));
 const x100 = arr => arr.map(p => ({ a: p.a * 100, b: p.b }));
+const x100ab = arr => arr.map(p => ({ a: p.a * 100, b: p.b * 100 }));
 
 const FAM = {
   add:   { build: p => addBuild(p.a, p.b),                diag: (p, w) => addDiag(p.a, p.b, w) },
@@ -1032,8 +1036,8 @@ defKind('a20c', 'add', '凑十法',       5, () => CB(R(2, 9), R(2, 9), (a, b) =
 defKind('s20n', 'sub', '20 以内减法', 4, () => CB(R(11, 20), R(1, 9), (a, b) => d10(a) >= b));
 defKind('s20b', 'sub', '破十法',       5, () => CB(R(11, 18), R(2, 9), (a, b) => d10(a) < b));
 /* --- 100 以内 --- */
-defKind('t10a', 'add', '整十数加法', 4, () => x10(CB(R(1, 9), R(1, 9), (h, k) => h + k <= 10)));
-defKind('t10s', 'sub', '整十数减法', 4, () => x10(CB(R(2, 9), R(1, 9), (h, k) => k < h)));
+defKind('t10a', 'add', '整十数加法', 4, () => x10ab(CB(R(1, 9), R(1, 9), (h, k) => h + k <= 10)));
+defKind('t10s', 'sub', '整十数减法', 4, () => x10ab(CB(R(2, 9), R(1, 9), (h, k) => k < h)));
 defKind('a2d1n', 'add', '两位数加一位数', 5, () => CB(R(11, 99), R(2, 9), (a, b) => d10(a) + b < 10));
 defKind('a2d1c', 'add', '进位加法',       6, () => CB(R(11, 98), R(2, 9), (a, b) => d10(a) > 0 && d10(a) + b >= 10 && a + b <= 100));
 defKind('s2d1n', 'sub', '两位数减一位数', 5, () => CB(R(12, 99), R(2, 9), (a, b) => d10(a) >= b));
@@ -1053,8 +1057,8 @@ defKind('m9e', 'm9', '乘法表 ×8',    3, () => hasFac(8));
 defKind('m9f', 'm9', '乘法表 ×9',    3, () => hasFac(9));
 defKind('m9',  'm9', '乘法表',       3, () => CB(R(2, 9), R(2, 9)));
 /* --- 三位数 --- */
-defKind('h100a', 'add', '整百数加法', 4, () => x100(CB(R(1, 9), R(1, 9), (h, k) => h + k <= 9)));
-defKind('h100s', 'sub', '整百数减法', 4, () => x100(CB(R(2, 9), R(1, 9), (h, k) => k < h)));
+defKind('h100a', 'add', '整百数加法', 4, () => x100ab(CB(R(1, 9), R(1, 9), (h, k) => h + k <= 9)));
+defKind('h100s', 'sub', '整百数减法', 4, () => x100ab(CB(R(2, 9), R(1, 9), (h, k) => k < h)));
 defKind('ht',    'op',  '几百几十数加减', 6, () => {
   const o = [];
   for (let A = 11; A <= 99; A++){
@@ -1114,7 +1118,7 @@ defKind('d9h', 'd9', '表内除法', 4, () => CB(R(6, 9), R(2, 9)));
 defKind('d9',  'd9', '表内除法', 4, () => CB(R(2, 9), R(2, 9)));
 defKind('d9rs', 'd9r', '有余数的除法', 9,  () => CB(R(3, 20), R(2, 5), (n, d) => n > d && n % d >= 1));
 defKind('d9r',  'd9r', '有余数的除法', 10, () => CB(R(5, 60), R(2, 9), (n, d) => n > d && n % d >= 1));
-defKind('m10x10', 'mulx', '整十数乘整十数', 6, () => x10(x10(CB(R(1, 9), R(1, 9)))));
+defKind('m10x10', 'mulx', '整十数乘整十数', 6, () => x10ab(CB(R(1, 9), R(1, 9))));   /* 两个数都乘 10：30 × 40 */
 defKind('m2d2t',  'mulx', '两位数乘整十数', 8, () => { const o = []; for (const a of R(12, 99)){ if (!d10(a)) continue; for (const u of R(2, 9)) o.push({ a, b: u * 10 }); } return o; });
 defKind('m2d2e',  'm2d2', '两位数乘两位数', 20, () => CB(R(11, 33), R(11, 33), (a, b) => d10(a) && d10(b)));
 defKind('m2d2',   'm2d2', '两位数乘两位数', 26, () => CB(R(12, 98), R(12, 98), (a, b) => d10(a) && d10(b)));
@@ -2366,7 +2370,7 @@ const G = {
   elapsed: 0, par: 8, times: [], timeBonus: 0,
   hearts: 3, gap: 20, chaserSpeed: 40,
   bossHP: 8, bossMax: 8, bossHit: 0, bossAtk: 0, bossKind: 'mul',
-  flash: 0, shake: 0, boost: 0, startAt: 0, timers: []
+  flash: 0, shake: 0, boost: 0, startAt: 0, timers: [], note: ''
 };
 const CUR = { screen: 'menu' };
 const BASE_SPEED = 30, MAX_SPEED = 100, FLOOR_SPEED = 15;
@@ -2382,7 +2386,7 @@ function startLevel(cfg){
   clearTimers(); closeOvl();
   Object.assign(G, {
     mode: cfg.mode, skill: cfg.skill || null, stage: cfg.stage || 1, stIdx: st.idx, st, title: cfg.title || '', count: cfg.count || 10, pid: player.id,
-    queue: [], cur: null, att: 0, done: 0, total: 0, dots: [], wrongN: 0, wrongList: [], cats: {}, reCount: {}, book: null, round2: false,
+    queue: [], cur: null, att: 0, done: 0, total: 0, dots: [], wrongN: 0, wrongList: [], cats: {}, reCount: {}, book: null, round2: false, note: '',
     inp: '', remInp: '', remFocus: 0, speed: BASE_SPEED, target: BASE_SPEED, best: BASE_SPEED, sum: 0, frames: 0, streak: 0, bestStreak: 0,
     elapsed: 0, times: [], timeBonus: 0, hearts: 3, gap: 22, bossHP: 8, bossMax: 8, bossHit: 0, bossAtk: 0,
     flash: 0, shake: 0, boost: 0
@@ -2418,8 +2422,12 @@ function startLevel(cfg){
 /* ---------- 出下一题 ---------- */
 function nextProblem(){
   if (!G.queue.length){
-    /* 错题复习：第一轮答完后，这一轮里一次就算对的题，马上换个数字再考一遍（见 reviewSecondRound） */
-    if (!reviewSecondRound()){ finishLevel(true); return; }
+    /* 错题复习：第一轮答完后，这一轮里一次就算对的题，马上换个数字再考一遍（见 reviewSecondRound）
+       打怪兽：题出完了怪兽还没倒下，不能算赢——再加几题接着打（见 bossMoreQuestions） */
+    let more = false;
+    if (G.mode === 'review') more = reviewSecondRound();
+    else if (G.mode === 'boss') more = bossMoreQuestions();
+    if (!more){ finishLevel(G.mode !== 'boss' || G.bossHP <= 0); return; }
   }
   const p = G.cur = G.queue.shift();
   G.att = 0; G.phase = 'answering';
@@ -2433,8 +2441,22 @@ function nextProblem(){
   $('qRetag').textContent = p.again ? '换个数字再考' : '再考一次';
   $('aLabQ').hidden = $('aLabR').hidden = $('aBox2').hidden = !rem;
   setFb('', '');
+  if (G.note){ setFb('ok', G.note); G.note = ''; }              /* 出下一题前留下的一句话，比如「怪兽还没倒下」 */
   $('tBar').classList.remove('over'); $('tLabel').classList.remove('over');
   drawAnswer(); updateDots();
+}
+/* 打怪兽：题出完了怪兽还有血，就不能算赢——按原来的题型再加 5 题。
+   返回 true = 这一局还有题要出；false = 怪兽已经倒了，或者没法再加题。 */
+function bossMoreQuestions(){
+  if (G.bossHP <= 0 || !G.cfg || !G.cfg.kinds) return false;
+  const bag = lsJSON(kBag(G.pid), {});
+  const more = buildQueue(bag, G.cfg.kinds, 5);
+  if (!more.length) return false;
+  more.forEach(p => { p.idx = G.dots.length; G.dots.push(0); G.queue.push(p); });
+  lsSet(kBag(G.pid), JSON.stringify(bag));
+  G.total = G.dots.length;
+  G.note = '怪兽还剩 ' + G.bossHP + ' 格血，打倒它才算赢——再来 ' + more.length + ' 题！';
+  return true;
 }
 /* 错题复习的第二轮：这一轮里一次就算对过、还留在错题本里的题，每道换个数字再考一遍，顺序打乱。
    返回 true = 这一局还有题要出；false = 不是复习、或者第二轮已经出过了、或者没有需要再考的题。 */
@@ -2518,7 +2540,7 @@ function onRight(dt){
     G.times.push(dt); G.timeBonus += Math.max(0, G.par - dt) * 5;
     G.target = Math.min(MAX_SPEED, G.target + 18 + (G.streak >= 5 ? 4 : 0));
     sfx(fast ? 'fast' : 'ok');
-    if (G.mode === 'review' && p.rid){
+    if (G.mode === 'review' && p.rid && G.book){          /* G.book 为空就不是在复习，不能再往错题本里记 */
       p.rid.ok++;
       const bi = G.book.indexOf(p.rid);
       if (p.rid.ok >= 2 && bi >= 0) G.book.splice(bi, 1);          /* 换数字连对两次，这道错题就算过关 */
@@ -2532,7 +2554,7 @@ function onRight(dt){
   G.boost = 1;
   const k = V.k, px = playerX(), py = V.vy - 34 * k;
   burst(px + 34 * k, py, G.att === 0 ? (G.streak >= 5 ? 'rocket' : G.streak >= 3 ? 'fire' : 'ok') : 'ok', k);
-  if (G.mode === 'boss' && G.att === 0) bossHit(fast);
+  if (G.mode === 'boss') bossHit(fast && G.att === 0);   /* 第二次才算对也算打中一下，只是不暴击 */
   let msg;
   if (G.att === 0){
     msg = '✓ <b>' + esc(ansText(p)) + '</b> · ' + dt.toFixed(1) + ' 秒' + (fast ? ' ⚡好快' : '');
@@ -2598,7 +2620,7 @@ function requeue(p){
   G.queue.splice(Math.min(2, G.queue.length), 0, Object.assign({}, p, { re: true }));
 }
 function recordWrong(p, d){
-  if (G.mode === 'review' && p.rid){
+  if (G.mode === 'review' && p.rid && G.book){            /* G.book 为空就不是在复习，不能把错题本存成空的 */
     p.rid.ok = 0; p.rid.n++; p.rid.last = Date.now(); if (d) p.rid.cat = d.cat;
     lsSet(kWrong(G.pid), JSON.stringify(G.book));
     return;
@@ -2791,7 +2813,11 @@ document.addEventListener('keydown', e => {
     if (ovlOpen()){ const b = $('ovlCard').querySelector('[data-act]'); if (b && !e.repeat && ACT[b.dataset.act]) ACT[b.dataset.act](); }
     else keyOk();
     e.preventDefault();
-  } else if (e.key === 'Escape') $('gBack').click();
+  } else if (e.key === 'Escape'){
+    /* 讲解卡、被追上的提示这类必须点按钮才能继续的卡片开着时，Esc 不生效——
+       不然它会换成「要退出吗」，选「先不」之后这一关就卡在原地了 */
+    if (!ovlOpen()) $('gBack').click();
+  }
 });
 $('ovlCard').addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
@@ -2961,7 +2987,7 @@ function addPlayer(){
 }
 
 /* ---------- 结算 ---------- */
-let onNext = null;
+let onNext = null, onAgain = null;
 function finishLevel(won){
   if (G.phase === 'over') return;
   G.phase = 'over'; clearTimers(); closeOvl();
@@ -3061,6 +3087,15 @@ function showResult(won, stars, score, avgS, hard, unlock){
   } else if (G.mode === 'free'){ next.textContent = '再练一组 →'; onNext = () => startLevel(cfg); }
   else if (G.mode === 'level'){ next.textContent = '回关卡地图 →'; onNext = () => renderMap(); }
   else next.textContent = '回主页 →';
+  /* 「再来一次」：错题复习不能照搬原来的题单（那些题上还挂着旧错题，而错题本已被清空），要按错题本重新出题 */
+  const again = $('rAgain');
+  onAgain = () => { if (G.cfg) startLevel(G.cfg); };
+  if (G.mode === 'review'){
+    const left = G.book ? G.book.length : 0;
+    again.textContent = '剩下的错题再复习一遍 →';
+    again.hidden = !left;                                    // 错题本空了就没法再复习
+    onAgain = () => startReview();
+  } else { again.textContent = '再来一次'; again.hidden = false; }
   sfx(won ? 'win' : 'lose');
   show('result');
 }
@@ -3082,13 +3117,15 @@ function leaveGame(){ clearTimers(); closeOvl(); G.phase = 'idle'; renderMenu();
 /* ---------- 把各个界面的按钮接上 ---------- */
 function init(){
   buildPad();
-  document.querySelectorAll('.mode-card[data-go]').forEach(b => b.addEventListener('click', () => {
+  /* 主页上带 data-go 的按钮：玩法卡片（.mode-card）和下面的「排行榜」「玩家管理」（.ghost-btn） */
+  document.querySelectorAll('.mode-card[data-go], .ghost-btn[data-go]').forEach(b => b.addEventListener('click', () => {
     sfx('tap');
     const go = b.dataset.go;
     if (go === 'level' || go === 'chase' || go === 'boss'){ pickMode = go; renderSkills(); }
     else if (go === 'review') renderWrong();
     else if (go === 'free') renderFree();
     else if (go === 'board') renderBoard();
+    else if (go === 'players') renderPlayers();
   }));
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { sfx('tap'); if (b.closest('#map')) renderSkills(); else { renderMenu(); show('menu'); } }));
   $('switchPlayerBtn').addEventListener('click', () => { sfx('tap'); renderPlayers(); });
@@ -3156,11 +3193,12 @@ function init(){
   $('newPlayerName').addEventListener('keydown', e => { if (e.key === 'Enter') addPlayer(); });
   $('gBack').addEventListener('click', () => {
     sfx('tap');
+    if (ovlOpen()) return;                                    /* 有卡片开着时不叠一层确认框（同 Esc 那条的缘故） */
     if (G.phase === 'over' || G.phase === 'idle'){ leaveGame(); return; }
     confirmOvl('要退出这一关吗？这一关的成绩不会保存。', '退出', leaveGame);
   });
   $('rNext').addEventListener('click', () => { sfx('tap'); if (onNext) onNext(); });
-  $('rAgain').addEventListener('click', () => { sfx('tap'); if (G.cfg) startLevel(G.cfg); });
+  $('rAgain').addEventListener('click', () => { sfx('tap'); if (onAgain) onAgain(); });
   $('rHome').addEventListener('click', () => { sfx('tap'); renderMenu(); show('menu'); });
   renderMenu();
   requestAnimationFrame(tick);
