@@ -1,0 +1,3211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>口算跑酷</title>
+<style>
+  :root{
+    --bg:#0e1326; --card:rgba(255,255,255,.055); --line:rgba(255,255,255,.11);
+    --txt:#eef2ff; --sub:#9aa6c4; --ac:#4ade80;
+    --gold:#fbbf24; --ok:#4ade80; --bad:#fb7185; --warn:#fbbf24;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  [hidden]{display:none !important;}
+  html,body{height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    color:var(--txt); min-height:100vh; min-height:100dvh; padding:12px;
+    background:
+      radial-gradient(ellipse at 18% -8%,rgba(74,222,128,.20),transparent 55%),
+      radial-gradient(ellipse at 92% 8%,rgba(96,165,250,.22),transparent 55%),
+      radial-gradient(ellipse at 50% 112%,rgba(244,114,182,.16),transparent 60%),
+      var(--bg);
+    background-attachment:fixed;
+    display:flex; justify-content:center; align-items:flex-start;
+    touch-action:manipulation; overflow-x:hidden;
+  }
+  button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:none;}
+  input{font-family:inherit;}
+  .screen{display:none;width:100%;max-width:620px;margin:0 auto;}
+  .screen.active{display:block;animation:fade .28s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes pop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(251,191,36,.22)}50%{box-shadow:0 0 0 8px rgba(251,191,36,.08)}}
+  @keyframes blink{50%{opacity:0}}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}
+    40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  @keyframes floatUp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-26px)}}
+
+  /* ---------- 通用 ---------- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;}
+  .back-btn{color:var(--sub);font-size:14px;padding:6px 0;flex-shrink:0;min-width:52px;text-align:left;}
+  .back-btn:hover{color:#fff;}
+  .page-title{font-size:18px;font-weight:800;}
+  .page-sub{font-size:13px;color:var(--sub);margin:2px 0 12px;line-height:1.6;}
+  .spacer{width:52px;flex-shrink:0;}
+  .mini-btn{background:rgba(255,255,255,.08);color:#dbe3ff;font-size:12px;padding:8px 14px;
+    border-radius:99px;flex-shrink:0;transition:.15s;}
+  .mini-btn:hover{background:rgba(255,255,255,.15);color:#fff;}
+  .mini-btn.danger:hover{background:rgba(251,113,133,.25);color:#ffb3c0;}
+  .chip{padding:7px 13px;border-radius:99px;font-size:13px;background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.12);color:var(--sub);transition:.15s;line-height:1.3;}
+  .chip.on{background:rgba(74,222,128,.18);border-color:#4ade80;color:#bbf7d0;}
+  .filter-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .chip-wrap{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;}
+  .section-title{font-size:13px;font-weight:800;color:var(--sub);letter-spacing:1px;}
+  .section-title.ext{color:#c4b5fd;}
+  .empty{text-align:center;color:#64748b;padding:36px 0;font-size:13px;line-height:1.8;}
+  .next-btn{width:100%;padding:14px;font-size:16px;font-weight:800;border-radius:15px;margin-top:8px;
+    background:linear-gradient(135deg,#22c55e,#14b8a6);color:#06130a;box-shadow:0 4px 0 #0e7a4c;
+    transition:.12s;text-align:center;}
+  .next-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0e7a4c;}
+  .ghost-btn{padding:13px;border-radius:15px;background:var(--card);border:1px solid var(--line);
+    color:#dbe3ff;font-size:14px;font-weight:700;transition:.18s;}
+  .ghost-btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.24);color:#fff;}
+  /* 用弹性排布：两个按钮平分一行；有一个被藏起来（hidden）时，剩下的那个自动占满整行 */
+  .btn-row{display:flex;gap:10px;margin-top:10px;}
+  .btn-row > *{flex:1 1 0;min-width:0;}
+  .menu-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+
+  /* ---------- 主页 ---------- */
+  .hero{position:relative;height:196px;border-radius:22px;overflow:hidden;border:1px solid var(--line);
+    margin-bottom:12px;background:#0b1120;box-shadow:0 18px 44px rgba(0,0,0,.35);}
+  #heroCv{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  .hero-txt{position:absolute;left:0;right:0;top:0;padding:14px 16px 34px;pointer-events:none;
+    background:linear-gradient(rgba(8,12,30,.72),rgba(8,12,30,.28) 60%,transparent);}
+  .title{font-size:36px;font-weight:900;letter-spacing:5px;line-height:1.15;
+    background:linear-gradient(90deg,#fde68a,#f472b6 55%,#60a5fa);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .subtitle{font-size:13px;color:#dbe3ff;margin-top:2px;text-shadow:0 1px 6px rgba(0,0,0,.7);}
+  .player-bar{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:10px 14px;
+    background:var(--card);border:1px solid var(--line);border-radius:15px;}
+  .avatar{width:32px;height:32px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;
+    justify-content:center;font-size:14px;font-weight:900;color:#0b1120;background:linear-gradient(135deg,#fde68a,#f472b6);}
+  .player-label{font-size:11px;color:var(--sub);}
+  .player-nick{font-weight:800;font-size:15px;}
+  .pb-mid{flex:1;min-width:0;}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+  .mode-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+    padding:13px 14px 12px;border-radius:18px;background:var(--card);border:1px solid var(--line);
+    text-align:left;transition:.15s;overflow:hidden;}
+  .mode-card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.26);}
+  .mode-card:active{transform:scale(.98);}
+  .mode-card.main{grid-column:1 / -1;flex-direction:row;align-items:center;gap:14px;
+    background:linear-gradient(135deg,rgba(74,222,128,.24),rgba(34,211,238,.12));border-color:rgba(74,222,128,.55);}
+  .mode-card.main .mc-emoji{font-size:44px;}
+  .mode-card.main .mc-name{font-size:20px;}
+  .mc-emoji{font-size:34px;line-height:1.1;}
+  .mc-name{font-size:16px;font-weight:800;}
+  .mc-sub{font-size:11px;color:var(--sub);}
+  .wide-btn{width:100%;padding:13px 16px;border-radius:17px;background:var(--card);border:1px solid var(--line);
+    font-size:15px;font-weight:800;text-align:left;display:flex;justify-content:space-between;align-items:center;
+    margin-bottom:4px;transition:.15s;}
+  .wide-btn:hover{background:rgba(255,255,255,.1);}
+  .wb-sub{font-size:12px;color:var(--sub);font-weight:600;}
+
+  /* ---------- 知识点 ---------- */
+  .skill-list{display:flex;flex-direction:column;gap:9px;}
+  .skill{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;
+    padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:16px;position:relative;
+    overflow:hidden;transition:.15s;}
+  .skill::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c);}
+  .skill:hover{transform:translateY(-2px);border-color:var(--c);}
+  .skill:active{transform:scale(.99);}
+  .sk-ico{font-size:26px;width:40px;text-align:center;}
+  .sk-name{font-weight:800;font-size:16px;color:var(--c);}
+  .sk-desc{font-size:12px;color:var(--sub);margin-top:2px;line-height:1.45;}
+  .sk-prog{font-size:12px;color:var(--sub);text-align:right;white-space:nowrap;line-height:1.4;}
+  .sk-prog b{color:#fff;font-size:15px;}
+  .sk-tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:6px;background:rgba(251,191,36,.16);
+    color:var(--gold);margin-left:6px;vertical-align:2px;font-weight:700;}
+
+  /* ---------- 关卡地图 ---------- */
+  .journey{display:flex;justify-content:space-between;align-items:center;position:relative;padding:10px 2px;margin:4px 0 14px;}
+  .journey::before{content:'';position:absolute;left:18px;right:18px;top:50%;border-top:2px dashed rgba(255,255,255,.22);}
+  .jnode{position:relative;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:20px;background:#141a33;border:2px solid rgba(255,255,255,.16);}
+  .jnode.done{border-color:var(--ok);}
+  .jnode.next{border-color:var(--gold);animation:pulse 1.6s infinite;}
+  .jnode.lock{filter:grayscale(1);opacity:.45;}
+  .stages{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+  .stg{position:relative;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:12px;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;transition:.15s;min-width:0;}
+  .stg:hover{background:rgba(255,255,255,.09);}
+  .stg:active{transform:scale(.98);}
+  .stg.lock{opacity:.48;}
+  .stg.next{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset;}
+  .stg-emoji{font-size:34px;width:54px;height:54px;display:flex;align-items:center;justify-content:center;
+    border-radius:14px;background:rgba(255,255,255,.06);}
+  .stg-name{font-weight:800;font-size:15px;}
+  .stg-sub{font-size:11px;color:var(--sub);margin-top:2px;line-height:1.4;}
+  .stg-stars{font-size:12px;letter-spacing:1px;margin-top:3px;color:var(--gold);min-height:15px;}
+  .stg-badge{position:absolute;top:-7px;right:8px;font-size:10px;background:var(--gold);color:#1a1a1a;
+    padding:1px 8px;border-radius:99px;font-weight:900;}
+
+  /* ---------- 自由练习 ---------- */
+  .field-label{font-size:12px;font-weight:800;color:var(--sub);margin:14px 0 7px;}
+  .veh-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+  .veh{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px 7px;border-radius:14px;
+    background:var(--card);border:1px solid var(--line);font-size:11px;color:var(--sub);transition:.15s;}
+  .veh b{font-size:26px;line-height:1.2;font-weight:400;}
+  .veh.on{border-color:var(--c);background:rgba(255,255,255,.1);color:#fff;}
+  .veh.lock{opacity:.4;}
+
+  /* ---------- 错题本 / 排行榜 / 玩家 ---------- */
+  .cat-summary{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+  .cat-pill{font-size:12px;padding:4px 10px;border-radius:99px;background:rgba(251,113,133,.14);
+    border:1px solid rgba(251,113,133,.35);color:#fecdd3;}
+  .wrong-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow-y:auto;margin-bottom:12px;}
+  .wrow{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 13px;}
+  .wrow-head{display:flex;align-items:baseline;gap:8px;cursor:pointer;}
+  .wrow-q{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:1px;}
+  .wrow-a{color:var(--ok);font-weight:800;font-size:17px;}
+  .wrow-meta{margin-left:auto;font-size:11px;color:var(--sub);text-align:right;line-height:1.4;white-space:nowrap;}
+  .wrow-body{display:none;margin-top:8px;font-size:13px;line-height:1.75;color:#dbe3ff;}
+  .wrow.open .wrow-body{display:block;}
+  .wrow-body .step{padding-left:10px;border-left:3px solid rgba(255,255,255,.15);}
+  .wrow-body .dg{color:#fecdd3;margin-top:4px;}
+  .rank-list,.player-list{display:flex;flex-direction:column;gap:8px;max-height:66vh;overflow-y:auto;}
+  .rank-row{display:grid;grid-template-columns:30px 1fr auto;gap:9px;align-items:center;padding:10px 13px;
+    background:var(--card);border:1px solid var(--line);border-radius:13px;font-size:14px;}
+  .rank-row.top1{border-color:rgba(250,204,21,.5);background:rgba(250,204,21,.09);}
+  .rank-row.top2{border-color:rgba(203,213,225,.4);background:rgba(203,213,225,.07);}
+  .rank-row.top3{border-color:rgba(251,146,60,.4);background:rgba(251,146,60,.07);}
+  .rank-no{font-weight:900;text-align:center;color:var(--sub);}
+  .rank-main{min-width:0;}
+  .rank-nick{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rank-sub{font-size:11px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rank-score{font-size:16px;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums;}
+  .player-row{display:flex;align-items:center;gap:10px;padding:10px 13px;background:var(--card);
+    border:1px solid var(--line);border-radius:13px;transition:.15s;}
+  .player-row.cur{border-color:#60a5fa;background:rgba(96,165,250,.12);}
+  .pr-name{font-weight:800;font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .add-row{display:flex;gap:8px;margin-top:12px;}
+  .add-row input{flex:1;min-width:0;padding:11px 14px;font-size:16px;background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.14);border-radius:13px;color:#fff;outline:none;}
+  .add-row input:focus{border-color:#60a5fa;}
+  .add-row button{padding:0 18px;border-radius:13px;background:linear-gradient(135deg,#3b82f6,#6366f1);color:#fff;font-weight:800;font-size:14px;}
+
+  /* ---------- 游戏界面 ---------- */
+  #game.active{display:flex;flex-direction:column;max-width:640px;height:calc(100vh - 24px);height:calc(100dvh - 24px);}
+  .g-bar{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-shrink:0;}
+  .icon-btn{width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;transition:.15s;}
+  .icon-btn:hover{background:rgba(255,255,255,.12);}
+  .g-title{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--sub);}
+  .g-title b{color:#fff;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .g-title .gt-stage{white-space:nowrap;}
+  .g-right{display:flex;gap:8px;align-items:center;flex-shrink:0;}
+  .hearts{font-size:15px;letter-spacing:1px;}
+  .hearts .off{filter:grayscale(1);opacity:.35;}
+  .streak{font-size:13px;font-weight:800;color:var(--gold);background:rgba(251,191,36,.14);
+    border:1px solid rgba(251,191,36,.35);padding:3px 9px;border-radius:99px;display:none;}
+  .streak.show{display:inline-block;animation:pop .25s ease;}
+  .g-stage{position:relative;flex:1 1 auto;min-height:110px;border-radius:18px;overflow:hidden;
+    border:1px solid var(--line);background:#0b1120;box-shadow:0 14px 36px rgba(0,0,0,.3);}
+  .g-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  .hud{position:absolute;background:rgba(8,12,30,.6);border:1px solid rgba(255,255,255,.18);border-radius:99px;
+    padding:4px 12px;font-size:12px;color:#fff;font-variant-numeric:tabular-nums;backdrop-filter:blur(4px);white-space:nowrap;}
+  .hud b{font-size:15px;}
+  .hud-speed{left:10px;top:10px;}
+  .hud-speed .u{color:var(--sub);font-size:11px;margin-left:2px;}
+  .hud-gap{left:10px;top:44px;}
+  .hud-gap.danger{background:rgba(190,24,93,.8);border-color:#fb7185;animation:pulse 1s infinite;}
+  .hud-tag{right:10px;top:10px;background:rgba(8,12,30,.5);}
+  .boss-hud{position:absolute;left:10px;right:10px;top:10px;background:rgba(8,12,30,.62);border:1px solid rgba(255,255,255,.18);
+    border-radius:14px;padding:6px 10px;backdrop-filter:blur(4px);}
+  .boss-name{font-size:12px;font-weight:800;color:#fecdd3;}
+  .boss-segs{display:flex;gap:3px;margin-top:4px;}
+  .boss-seg{flex:1;height:8px;border-radius:3px;background:#a78bfa;transition:.25s;}
+  .boss-seg.off{background:rgba(255,255,255,.14);}
+  .g-prog{display:flex;align-items:center;gap:10px;margin:8px 0;flex-shrink:0;}
+  .dots{font-size:11px;letter-spacing:2px;line-height:1;white-space:nowrap;}
+  .vbar{position:relative;flex:1;height:10px;border-radius:99px;background:rgba(255,255,255,.1);}
+  .vfill{position:absolute;left:0;top:0;bottom:0;width:30%;border-radius:99px;transition:width .15s linear;
+    background:linear-gradient(90deg,#34d399,#a7f3d0);}
+  .vfill.over{background:linear-gradient(90deg,#fb923c,#f43f5e);}
+  .vmark{position:absolute;top:-4px;width:4px;height:18px;border-radius:2px;background:var(--bad);display:none;}
+  .vmark.show{display:block;}
+  .q-card{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.13);
+    border-radius:18px;padding:10px 14px 8px;text-align:center;flex-shrink:0;}
+  .q-top{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;}
+  .q-retag{font-size:10px;font-weight:800;color:#1a1a1a;background:var(--gold);padding:1px 7px;border-radius:99px;align-self:flex-start;margin-top:4px;}
+  .q-text{font-size:40px;font-weight:900;letter-spacing:2px;font-variant-numeric:tabular-nums;line-height:1.15;}
+  .q-eq{color:var(--ac);}
+  .t-bar{height:6px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden;margin-top:7px;}
+  .t-fill{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#34d399,#a7f3d0);}
+  .t-bar.over .t-fill{background:linear-gradient(90deg,#fb923c,#f43f5e);}
+  .t-label{font-size:11px;color:var(--sub);margin-top:4px;min-height:15px;}
+  .t-label.over{color:#fdba74;}
+  .a-row{display:flex;gap:10px;margin:8px 0 0;flex-shrink:0;}
+  .a-box{flex:1;min-height:56px;border-radius:15px;background:rgba(8,12,30,.72);border:2px solid rgba(255,255,255,.16);
+    display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;letter-spacing:6px;
+    font-variant-numeric:tabular-nums;transition:border-color .15s;padding:0 8px;}
+  .a-box.on{border-color:var(--ac);}
+  .a-box.ph::before{content:'?';color:rgba(255,255,255,.18);letter-spacing:0;margin-right:10px;}
+  .a-lab{font-size:17px;font-weight:900;color:var(--sub);align-self:center;flex-shrink:0;}
+  .caret{display:inline-block;width:3px;height:34px;background:var(--ac);margin:0 2px 0 4px;border-radius:2px;animation:blink 1s steps(1) infinite;}
+  .fb{min-height:22px;text-align:center;font-size:13px;line-height:1.45;margin:6px 0;flex-shrink:0;}
+  .fb.ok{color:var(--ok);}
+  .fb.err{color:var(--warn);}
+  .fb b{color:#fff;font-size:15px;}
+  .shake{animation:shake .4s;}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex-shrink:0;user-select:none;-webkit-user-select:none;}
+  .pad button{height:54px;border-radius:14px;font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;
+    background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);box-shadow:0 3px 0 rgba(0,0,0,.4);
+    transition:transform .06s, box-shadow .06s, background .06s;touch-action:manipulation;}
+  .pad button:active{transform:translateY(3px);box-shadow:0 0 0 rgba(0,0,0,.4);background:rgba(255,255,255,.18);}
+  .pad .pk-del{font-size:20px;background:rgba(255,255,255,.06);color:var(--sub);}
+  .pad .pk-ok{background:linear-gradient(135deg,#22c55e,#14b8a6);color:#06130a;font-size:22px;}
+  @media (max-height:700px){
+    .q-text{font-size:34px;} .pad button{height:46px;} .a-box{min-height:46px;font-size:28px;} .caret{height:28px;}
+  }
+  .g-side{flex-shrink:0;display:flex;flex-direction:column;}
+  @media (min-width:900px){
+    #game.active{display:grid;max-width:1040px;grid-template-columns:minmax(0,1.25fr) minmax(340px,1fr);
+      grid-template-rows:auto 1fr;gap:10px 18px;align-items:stretch;}
+    .g-bar{grid-column:1 / -1;margin-bottom:0;}
+    .g-stage{grid-column:1;grid-row:2;align-self:center;height:100%;min-height:420px;max-height:580px;}
+    .g-side{grid-column:2;grid-row:2;align-self:center;}
+    .g-prog{margin-top:0;}
+    .pad button{height:62px;font-size:26px;}
+    .q-text{font-size:48px;}
+    .a-box{min-height:66px;font-size:40px;}
+    .caret{height:42px;}
+  }
+
+  /* ---------- 弹层 ---------- */
+  .ovl{position:fixed;inset:0;background:rgba(4,8,23,.76);backdrop-filter:blur(3px);z-index:50;display:flex;
+    align-items:center;justify-content:center;padding:18px;}
+  .ovl[hidden]{display:none;}
+  .ovl-card{width:100%;max-width:440px;background:#161d36;border:2px solid var(--ac);border-radius:22px;
+    padding:20px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:fade .22s ease;}
+  .ovl-card.warn{border-color:var(--warn);}
+  .ovl-card.bad{border-color:var(--bad);}
+  .ovl-title{font-size:14px;font-weight:800;margin-bottom:8px;}
+  .ovl-q{font-size:32px;font-weight:900;letter-spacing:2px;font-variant-numeric:tabular-nums;line-height:1.3;}
+  .ovl-q b{color:var(--ok);}
+  .ovl-steps{margin:12px 0 4px;font-size:16px;line-height:2;text-align:left;display:inline-block;
+    font-variant-numeric:tabular-nums;}
+  .ovl-steps div{padding-left:12px;border-left:3px solid rgba(255,255,255,.18);}
+  .ovl-steps .note{color:var(--sub);font-size:13px;border:none;padding-left:0;}
+  .ovl-dg{font-size:13px;color:#fecdd3;line-height:1.6;margin-top:8px;text-align:left;}
+  .ovl-text{font-size:14px;color:var(--sub);line-height:1.75;margin:8px 0 4px;}
+  .ovl-btn{width:100%;margin-top:14px;padding:14px;border-radius:14px;font-size:16px;font-weight:900;
+    background:linear-gradient(135deg,#22c55e,#14b8a6);color:#06130a;box-shadow:0 4px 0 #0e7a4c;}
+  .ovl-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #0e7a4c;}
+  .ovl-btn.warm{background:linear-gradient(135deg,#f59e0b,#f97316);color:#1a1000;box-shadow:0 4px 0 #9a4a06;}
+  .ovl-btn.warm:active{box-shadow:0 1px 0 #9a4a06;}
+  .ovl-btn + .ovl-btn{margin-top:8px;}
+  .ovl-link{display:inline-block;margin-top:10px;color:var(--sub);font-size:12px;padding:6px 10px;}
+  .help-list{text-align:left;font-size:14px;line-height:1.8;margin:10px 0 4px;}
+  .help-list li{margin:6px 0 6px 18px;}
+  .help-list b{color:var(--gold);}
+
+  /* ---------- 结算 ---------- */
+  #result{text-align:center;}
+  .result-icon{font-size:60px;line-height:1.2;animation:pop .45s ease;}
+  .result-title{font-size:24px;font-weight:900;margin-top:2px;}
+  .stars{font-size:40px;letter-spacing:8px;min-height:52px;margin-top:4px;}
+  .stars span{display:inline-block;animation:pop .4s ease both;}
+  .stars span:nth-child(2){animation-delay:.18s;}
+  .stars span:nth-child(3){animation-delay:.36s;}
+  .stars span.off{filter:grayscale(1);opacity:.3;animation:none;}
+  .result-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 10px;}
+  .rs-item{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:9px 4px;min-width:0;}
+  .rs-label{display:block;font-size:11px;color:var(--sub);margin-bottom:3px;}
+  .rs-value{font-size:17px;font-weight:900;font-variant-numeric:tabular-nums;}
+  .rs-value.gold{color:var(--gold);}
+  .unlock{margin:6px 0 10px;padding:12px;border-radius:16px;font-size:14px;font-weight:800;
+    background:linear-gradient(135deg,rgba(251,191,36,.22),rgba(244,114,182,.18));border:1px solid rgba(251,191,36,.55);}
+  .unlock b{font-size:28px;margin:0 6px;font-weight:400;}
+  .result-text{color:var(--sub);margin:4px 0 14px;font-size:13px;line-height:1.75;}
+  .result-text b{color:#eef2ff;}
+  .wrong-review{margin:6px 0 10px;text-align:left;}
+  .wr-title{font-size:12px;color:var(--sub);margin:8px 0;}
+  @media (max-width:370px){
+    .jnode{width:29px;height:29px;font-size:15px;}
+    .title{font-size:30px;} .q-text{font-size:32px;}
+    .stg-emoji{width:44px;height:44px;font-size:28px;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.01s !important;animation-iteration-count:1 !important;transition-duration:.01s !important;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== 主页 ========== -->
+<section id="menu" class="screen active">
+  <div class="hero">
+    <canvas id="heroCv"></canvas>
+    <div class="hero-txt">
+      <h1 class="title">口算跑酷</h1>
+      <p class="subtitle">算对就加速 · 从跑步一路开到太空飞船</p>
+    </div>
+  </div>
+
+  <div class="player-bar">
+    <div class="avatar" id="mAvatar">玩</div>
+    <div class="pb-mid">
+      <div class="player-label">当前玩家</div>
+      <div class="player-nick" id="mNick">玩家1</div>
+    </div>
+    <button class="mini-btn" id="switchPlayerBtn">切换</button>
+  </div>
+
+  <div class="modes">
+    <button class="mode-card main" data-go="level">
+      <span class="mc-emoji">🏁</span>
+      <span><span class="mc-name">闯关跑酷</span><br><span class="mc-sub">10 种座驾 · 6 个知识点（另有 3 个拓展）· 不会失败</span></span>
+    </button>
+    <button class="mode-card" data-go="chase">
+      <span class="mc-emoji">💨</span><span class="mc-name">逃离追赶</span>
+      <span class="mc-sub">后面有家伙在追，别被追上</span>
+    </button>
+    <button class="mode-card" data-go="boss">
+      <span class="mc-emoji">👾</span><span class="mc-name">打怪兽</span>
+      <span class="mc-sub">算对一下，打它一下</span>
+    </button>
+    <button class="mode-card" data-go="review">
+      <span class="mc-emoji">📖</span><span class="mc-name">错题复习</span>
+      <span class="mc-sub" id="mWrongCnt">还没有错题</span>
+    </button>
+    <button class="mode-card" data-go="free">
+      <span class="mc-emoji">🎯</span><span class="mc-name">自由练习</span>
+      <span class="mc-sub">自己挑题型和座驾</span>
+    </button>
+  </div>
+
+  <div class="section-head"><span class="section-title">⏱️ 思考时间（超时才开始减速）</span></div>
+  <div class="filter-row" id="timeRow">
+    <button class="chip" data-time="slow">🐢 从容（2 倍时间）</button>
+    <button class="chip on" data-time="normal">🚶 标准</button>
+    <button class="chip" data-time="fast">🐇 飞快（0.6 倍）</button>
+  </div>
+
+  <div class="menu-actions">
+    <button class="ghost-btn" data-go="board">🏆 排行榜</button>
+    <button class="ghost-btn" data-go="players">👥 玩家管理</button>
+    <button class="ghost-btn" id="soundBtn">🔊 音效：开</button>
+    <button class="ghost-btn" id="helpBtn">❓ 怎么玩</button>
+  </div>
+</section>
+
+<!-- ========== 选知识点 ========== -->
+<section id="skills" class="screen">
+  <div class="topbar">
+    <button class="back-btn" data-back>← 返回</button>
+    <h2 class="page-title" id="skTitle">选择知识点</h2>
+    <span class="spacer"></span>
+  </div>
+  <p class="page-sub" id="skSub"></p>
+  <div id="skMain" class="skill-list"></div>
+  <div class="section-head"><span class="section-title ext">🚀 拓展题库（还没学，也可以先试试）</span></div>
+  <div id="skExt" class="skill-list"></div>
+</section>
+
+<!-- ========== 关卡地图 ========== -->
+<section id="map" class="screen">
+  <div class="topbar">
+    <button class="back-btn" data-back>← 返回</button>
+    <h2 class="page-title" id="mapTitle"></h2>
+    <span class="spacer"></span>
+  </div>
+  <p class="page-sub" id="mapSub"></p>
+  <div class="journey" id="journey"></div>
+  <div class="stages" id="stageGrid"></div>
+</section>
+
+<!-- ========== 自由练习 ========== -->
+<section id="free" class="screen">
+  <div class="topbar">
+    <button class="back-btn" data-back>← 返回</button>
+    <h2 class="page-title">🎯 自由练习</h2>
+    <span class="spacer"></span>
+  </div>
+  <div class="field-label">练哪个知识点</div>
+  <div class="chip-wrap" id="freeSkills"></div>
+  <div class="field-label">题型（可以只留几种）</div>
+  <div class="chip-wrap" id="freeKinds"></div>
+  <div class="field-label">题量</div>
+  <div class="chip-wrap" id="freeCount"></div>
+  <div class="field-label">座驾（闯关里解锁过的都能选）</div>
+  <div class="veh-grid" id="freeVeh"></div>
+  <button class="next-btn" id="freeStart">开始练习 →</button>
+</section>
+
+<!-- ========== 错题本 ========== -->
+<section id="wrong" class="screen">
+  <div class="topbar">
+    <button class="back-btn" data-back>← 返回</button>
+    <h2 class="page-title">📖 错题本</h2>
+    <span class="spacer"></span>
+  </div>
+  <p class="page-sub" id="wrongSub"></p>
+  <div class="cat-summary" id="wrongCats"></div>
+  <div id="wrongList" class="wrong-list"></div>
+  <button class="next-btn" id="reviewStart">开始复习（换个数字再考）→</button>
+</section>
+
+<!-- ========== 排行榜 ========== -->
+<section id="board" class="screen">
+  <div class="topbar">
+    <button class="back-btn" data-back>← 返回</button>
+    <h2 class="page-title">🏆 排行榜</h2>
+    <span class="spacer"></span>
+  </div>
+  <div class="filter-row">
+    <button class="chip on" data-tab="rank">高分榜</button>
+    <button class="chip" data-tab="recent">最近成绩</button>
+    <button class="chip" data-tab="me">只看我</button>
+  </div>
+  <div id="boardList" class="rank-list"></div>
+</section>
+
+<!-- ========== 玩家管理 ========== -->
+<section id="players" class="screen">
+  <div class="topbar">
+    <button class="back-btn" data-back>← 返回</button>
+    <h2 class="page-title">👥 玩家管理</h2>
+    <span class="spacer"></span>
+  </div>
+  <p class="page-sub">所有玩家共用本机记录，点一下就切换成当前玩家</p>
+  <div id="playerList" class="player-list"></div>
+  <div class="add-row">
+    <input id="newPlayerName" type="text" maxlength="8" placeholder="输入新玩家的名字…">
+    <button id="addPlayerBtn">添加</button>
+  </div>
+</section>
+
+<!-- ========== 游戏 ========== -->
+<section id="game" class="screen">
+  <div class="g-bar">
+    <button class="icon-btn" id="gBack">←</button>
+    <div class="g-title"><b id="gSkill"></b><span class="gt-stage" id="gStage"></span></div>
+    <div class="g-right"><span class="streak" id="gStreak"></span><span class="hearts" id="gHearts"></span></div>
+  </div>
+  <div class="g-stage" id="gStageBox">
+    <canvas id="cv"></canvas>
+    <div class="hud hud-speed" id="hSpeed">速度 <b id="hSpeedN">0</b><span class="u" id="hSpeedU">km/h</span></div>
+    <div class="hud hud-gap" id="hGap"></div>
+    <div class="hud hud-tag" id="hTag"></div>
+    <div class="boss-hud" id="bossHud" hidden><div class="boss-name" id="bossName"></div><div class="boss-segs" id="bossSegs"></div></div>
+  </div>
+  <div class="g-side">
+    <div class="g-prog">
+      <div class="dots" id="gDots"></div>
+      <div class="vbar"><div class="vfill" id="vFill"></div><div class="vmark" id="vMark"></div></div>
+    </div>
+    <div class="q-card">
+      <div class="q-top"><span class="q-retag" id="qRetag" hidden>再考一次</span><span class="q-text" id="qText"></span><span class="q-text q-eq" id="qEq">= ?</span></div>
+      <div class="t-bar" id="tBar"><div class="t-fill" id="tFill"></div></div>
+      <div class="t-label" id="tLabel"></div>
+    </div>
+    <div class="a-row" id="aRow">
+      <span class="a-lab" id="aLabQ" hidden>商</span>
+      <div class="a-box on" id="aBox"><span id="aMain"></span><span class="caret"></span></div>
+      <span class="a-lab" id="aLabR" hidden>余</span>
+      <div class="a-box" id="aBox2" hidden><span id="aRem"></span><span class="caret"></span></div>
+    </div>
+    <div class="fb" id="fb"></div>
+    <div class="pad" id="pad"></div>
+  </div>
+</section>
+
+<!-- ========== 结算 ========== -->
+<section id="result" class="screen">
+  <div class="result-icon" id="rIcon">🎉</div>
+  <h2 class="result-title" id="rTitle"></h2>
+  <div class="stars" id="rStars"></div>
+  <div class="result-stats" id="rStats"></div>
+  <div class="unlock" id="rUnlock" hidden></div>
+  <div class="cat-summary" id="rCats"></div>
+  <div class="wrong-review" id="rWrong"></div>
+  <p class="result-text" id="rText"></p>
+  <button class="next-btn" id="rNext">下一关 →</button>
+  <div class="btn-row">
+    <button class="ghost-btn" id="rAgain">再来一次</button>
+    <button class="ghost-btn" id="rHome">回主页</button>
+  </div>
+</section>
+
+<div class="ovl" id="ovl" hidden><div class="ovl-card" id="ovlCard"></div></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   第一部分：出题引擎（纯逻辑，不碰页面）
+   selftest.js 会把 PURE_START 到 PURE_END 之间的代码抽出来单独核对。
+   ===================================================================== */
+/* PURE_START */
+const TAU = Math.PI * 2;
+const CN = ['零','一','二','三','四','五','六','七','八','九','十'];
+function cnNum(n){
+  if (n < 10) return CN[n];
+  if (n === 10) return '十';
+  if (n < 20) return '十' + CN[n % 10];
+  const t = Math.floor(n / 10), o = n % 10;
+  return CN[t] + '十' + (o ? CN[o] : '');
+}
+/* 乘法表里的一句话：七八五十六、二二得四、二五一十 */
+function tablePhrase(a, b){
+  const p = a * b;
+  const head = CN[a] + CN[b];
+  if (p === 10) return head + '一十';
+  return p < 10 ? head + '得' + CN[p] : head + cnNum(p);
+}
+function hashSeed(str){ let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+function rngFrom(seed){
+  let a = seed >>> 0;
+  return function(){
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), 1 | t);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function seededOrder(n, seed){
+  const r = rngFrom(seed), a = [];
+  for (let i = 0; i < n; i++) a.push(i);
+  for (let i = n - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+const COL = ['个位','十位','百位','千位'];
+const CAT_NAME = { carry:'进位', borrow:'退位', table:'乘法表', zero:'末尾的 0', order:'运算顺序',
+  half:'漏算一步', op:'看错符号', calc:'一步算错', input:'还没填完', other:'其它' };
+
+/* ---------- 数字小工具 ---------- */
+const d10 = n => n % 10;                              /* 个位 */
+const t10 = n => Math.floor(n / 10) % 10;             /* 十位 */
+function zeros(n){ let z = 0; while (n % 10 === 0 && n > 0){ z++; n /= 10; } return z; }
+function digitsLow(n){ const s = String(n), o = []; for (let i = s.length - 1; i >= 0; i--) o.push(+s[i]); return o; }
+/* 从高位到低位拆，去掉 0：278 → [200, 70, 8] */
+function placeParts(n){
+  const s = String(n), o = [];
+  for (let i = 0; i < s.length; i++){ const d = +s[i]; if (d) o.push(d * 10 ** (s.length - 1 - i)); }
+  return o;
+}
+function carryCount(a, b){
+  const x = digitsLow(a), y = digitsLow(b), n = Math.max(x.length, y.length);
+  let c = 0, ans = 0;
+  for (let i = 0; i < n; i++){ const s = (x[i] || 0) + (y[i] || 0) + c; c = s >= 10 ? 1 : 0; if (c) ans++; }
+  return ans;
+}
+function borrowCount(a, b){
+  const x = digitsLow(a), y = digitsLow(b);
+  let br = 0, ans = 0;
+  for (let i = 0; i < x.length; i++){ const v = x[i] - br, w = y[i] || 0; br = v < w ? 1 : 0; if (br) ans++; }
+  return ans;
+}
+
+/* ---------- 加法：怎么算、哪里错 ---------- */
+function addBuild(a, b){
+  const ans = a + b;
+  let steps, hint;
+  if (a < 10 && b < 10){
+    if (ans < 10){
+      steps = [`${a} + ${b} = ${ans}`];
+      hint = `从 ${Math.max(a, b)} 开始，往后数 ${Math.min(a, b)} 个。`;
+    } else {
+      const x = Math.max(a, b), y = Math.min(a, b), need = 10 - x;
+      if (y === need){
+        steps = [`${x} + ${y} = 10`];
+        /* 不能直接说「这两个数正好凑成十」——那就等于把答案说出来了 */
+        hint = `从 ${x} 开始往后数 ${y} 个；或者想一想：${x} 再加几个就满十？`;
+      } else {
+        steps = [`${y} 分成 ${need} 和 ${y - need}`, `${x} + ${need} = 10`, `10 + ${y - need} = ${ans}`];
+        hint = `凑十：${x} 再加 ${need} 就凑成十，把 ${y} 分出 ${need} 来。`;
+      }
+    }
+  } else if (a % 10 === 0 && b % 10 === 0){
+    const z = Math.min(zeros(a), zeros(b)), g = 10 ** z;
+    steps = [`${a / g} + ${b / g} = ${ans / g}`, `末尾的 0 不变：${a} + ${b} = ${ans}`];
+    hint = `先不看 0：算 ${a / g} + ${b / g}，末尾的 0 照抄。`;
+  } else if (b < 10){
+    const lo = a % 10, s = lo + b;
+    if (lo === 0){ steps = [`${a} + ${b} = ${ans}`]; hint = `个位直接加 ${b}。`; }
+    else {
+      steps = [`${lo} + ${b} = ${s}`, `${a - lo} + ${s} = ${ans}`];
+      hint = s >= 10
+        ? `个位 ${lo} + ${b} 满十，先算 ${lo} + ${b}，再加上 ${a - lo}。`
+        : `先算个位 ${lo} + ${b}，再加上 ${a - lo}。`;
+    }
+  } else {
+    const parts = placeParts(b);
+    steps = []; let cur = a;
+    for (const q of parts){ steps.push(`${cur} + ${q} = ${cur + q}`); cur += q; }
+    const carry = a % 10 + b % 10 >= 10;
+    hint = `先算 ${a} + ${parts[0]} = ？，再往下加。${carry ? '个位相加满十，要向前一位进 1。' : ''}`;
+  }
+  return { text: `${a} + ${b}`, expr: `${a}+${b}`, answer: ans, hint, steps };
+}
+function addDiag(a, b, wrong){
+  const ans = a + b;
+  if (wrong === ans) return null;
+  if (wrong === a - b && a - b !== ans) return { cat: 'op', text: '这是加法哦，不是减法。加完应该比原来更大。' };
+  const da = digitsLow(a), db = digitsLow(b), n = Math.max(da.length, db.length);
+  let carry = 0, concat = '';
+  const cols = [];
+  for (let i = 0; i < n; i++){
+    const x = da[i] || 0, y = db[i] || 0, s = x + y + carry;
+    cols.push({ x, y, s, c: s >= 10 ? 1 : 0, cin: carry });
+    carry = s >= 10 ? 1 : 0;
+    concat = s + concat;
+  }
+  const firstBig = cols.findIndex(c => c.s >= 10);
+  if (firstBig >= 0 && +concat === wrong){
+    const c = cols[firstBig];
+    return { cat: 'carry', text: `${COL[firstBig]} ${c.x} + ${c.y}${c.cin ? ' + 1' : ''} = ${c.s}：只写 ${c.s % 10}，向${COL[firstBig + 1]}进 1，不能把 ${c.s} 直接写上去。` };
+  }
+  const miss = [];
+  cols.forEach((c, i) => { if (c.c) miss.push(i); });
+  for (const k of miss){
+    if (wrong === ans - 10 ** (k + 1)){
+      const c = cols[k];
+      return { cat: 'carry', text: `${COL[k]} ${c.x} + ${c.y}${c.cin ? ' + 1' : ''} = ${c.s}，满十了，要向${COL[k + 1]}进 1。` };
+    }
+  }
+  if (miss.length >= 2 && wrong === ans - 10 ** (miss[0] + 1) - 10 ** (miss[1] + 1))
+    return { cat: 'carry', text: `${COL[miss[0]]}和${COL[miss[1]]}都满十了，两处都要向前一位进 1。` };
+  for (let k = 0; k < n; k++){
+    const c = cols[k];
+    if (!c.c && wrong === ans + 10 ** (k + 1))
+      return { cat: 'carry', text: `${COL[k]} ${c.x} + ${c.y}${c.cin ? ' + 1' : ''} = ${c.s}，不满十，不用进位。` };
+  }
+  /* 先看是不是「算到一半停了」，再看个位：只加了整十时，差的正好是个位那个数，两种说法都说得通，前者更准 */
+  if (b < 10){
+    if (wrong === a % 10 + b) return { cat: 'half', text: `十位上的 ${a - a % 10} 忘了加。` };
+    if (wrong === a - a % 10 + b) return { cat: 'half', text: `个位上的 ${a % 10} 忘了加。` };
+  } else {
+    const parts = placeParts(b);
+    const pre = [a];
+    parts.forEach(q => pre.push(pre[pre.length - 1] + q));
+    for (let i = 1; i < pre.length - 1; i++)
+      if (wrong === pre[i]) return { cat: 'half', text: `算到 ${pre[i]} 就停了，后面还要加 ${ans - pre[i]}。` };
+    for (let i = 1; i < parts.length; i++){
+      const rest = parts.slice(i).reduce((x, y) => x + y, 0);
+      if (wrong === a + rest) return { cat: 'half', text: `最前面的 ${parts[i - 1]} 忘了加。` };
+    }
+  }
+  if (Math.abs(wrong - ans) < 10){
+    const c = cols[0];
+    return { cat: 'calc', text: `个位算错了：${c.x} + ${c.y}${c.cin ? ' + 1' : ''} = ${c.s}${c.c ? '，写 ' + c.s % 10 + ' 进 1' : ''}。` };
+  }
+  if (wrong === a || wrong === b) return { cat: 'half', text: '有一个数忘记加了。' };
+  return null;
+}
+
+/* ---------- 减法 ---------- */
+function subBuild(a, b){
+  const ans = a - b;
+  let steps, hint;
+  if (a < 10){
+    steps = [`${a} − ${b} = ${ans}`];
+    hint = `想加法：${b} + ？ = ${a}。`;
+  } else if (b < 10){
+    const lo = a % 10;
+    if (lo >= b){
+      steps = [`${lo} − ${b} = ${lo - b}`, `${a - lo} + ${lo - b} = ${ans}`];
+      hint = `先算个位 ${lo} − ${b}，再和 ${a - lo} 合起来。`;
+    } else if (a < 20){
+      steps = [`${a} 分成 10 和 ${a - 10}`, `10 − ${b} = ${10 - b}`, `${10 - b} + ${a - 10} = ${ans}`];
+      hint = `个位不够减，把 ${a} 分成 10 和 ${a - 10}，先用 10 去减 ${b}。`;
+    } else {
+      steps = [`${lo + 10} − ${b} = ${lo + 10 - b}`, `${a - lo - 10} + ${lo + 10 - b} = ${ans}`];
+      hint = `个位 ${lo} 不够减 ${b}：向十位借 1，用 ${lo + 10} 去减 ${b}。`;
+    }
+  } else if (a % 10 === 0 && b % 10 === 0){
+    const z = Math.min(zeros(a), zeros(b)), g = 10 ** z;
+    steps = [`${a / g} − ${b / g} = ${ans / g}`, `末尾的 0 不变：${a} − ${b} = ${ans}`];
+    hint = `先不看 0：算 ${a / g} − ${b / g}，末尾的 0 照抄。`;
+  } else {
+    const parts = placeParts(b);
+    steps = []; let cur = a;
+    for (const q of parts){ steps.push(`${cur} − ${q} = ${cur - q}`); cur -= q; }
+    const borrow = a % 10 < b % 10;
+    hint = `先算 ${a} − ${parts[0]} = ？，再往下减。${borrow ? '个位不够减，要向前一位借 1。' : ''}`;
+  }
+  return { text: `${a} − ${b}`, expr: `${a}-${b}`, answer: ans, hint, steps };
+}
+function subDiag(a, b, wrong){
+  const ans = a - b;
+  if (wrong === ans) return null;
+  if (wrong === a + b) return { cat: 'op', text: '这是减法哦，不是加法。减完应该比原来小。' };
+  if (wrong < 0) return { cat: 'borrow', text: '结果不会是负数：不够减时，向前一位借 1 当 10 再减。' };
+  const da = digitsLow(a), db = digitsLow(b), n = da.length;
+  let borrow = 0, absCat = '';
+  const cols = [];
+  for (let i = 0; i < n; i++){
+    const raw = da[i], y = db[i] || 0;
+    let x = raw - borrow;
+    const br = x < y ? 1 : 0;
+    if (br) x += 10;
+    cols.push({ raw, x, y, br });
+    borrow = br;
+    absCat = Math.abs(raw - y) + absCat;
+  }
+  const brs = [];
+  cols.forEach((c, i) => { if (c.br) brs.push(i); });
+  if (brs.length && +absCat === wrong)
+    return { cat: 'borrow', text: '不够减的那一位，不能反过来用大的减小的，要向前一位借 1。' };
+  for (const k of brs){
+    if (wrong === ans + 10 ** (k + 1)){
+      const c = cols[k];
+      let t = `${COL[k]} ${c.raw} 不够减 ${c.y}，向${COL[k + 1]}借 1 当 10，${c.x} − ${c.y} = ${c.x - c.y}。`;
+      if (cols[k + 1] && cols[k + 1].raw === 0) t += `${COL[k + 1]}是 0，要再向${COL[k + 2]}借。`;
+      return { cat: 'borrow', text: t + `借走的 1 要记住：${COL[k + 1]}要少 1。` };
+    }
+  }
+  if (brs.length >= 2 && wrong === ans + 10 ** (brs[0] + 1) + 10 ** (brs[1] + 1))
+    return { cat: 'borrow', text: '两处都借了 1，两处的前一位都要少 1。' };
+  for (let k = 0; k < n; k++)
+    if (!cols[k].br && wrong === ans - 10 ** (k + 1))
+      return { cat: 'borrow', text: `${COL[k]} ${cols[k].raw} 够减 ${cols[k].y}，不用借位。` };
+  /* 同加法：先看「算到一半停了」，再看个位 */
+  if (b < 10){
+    if (wrong === a % 10 - b && a % 10 - b >= 0) return { cat: 'half', text: `十位上的 ${a - a % 10} 忘了写。` };
+  } else {
+    const parts = placeParts(b);
+    const pre = [a];
+    parts.forEach(q => pre.push(pre[pre.length - 1] - q));
+    for (let i = 1; i < pre.length - 1; i++)
+      if (wrong === pre[i]) return { cat: 'half', text: `算到 ${pre[i]} 就停了，还要再减 ${pre[i] - ans}。` };
+    for (let i = 1; i < parts.length; i++){
+      const rest = parts.slice(i).reduce((x, y) => x + y, 0);
+      if (wrong === a - rest) return { cat: 'half', text: `最前面的 ${parts[i - 1]} 忘了减。` };
+    }
+  }
+  if (Math.abs(wrong - ans) < 10){
+    const c = cols[0];
+    return { cat: 'calc', text: `个位算错了：${c.x} − ${c.y} = ${c.x - c.y}${c.br ? '（借 1 当 10 以后再减）' : ''}。` };
+  }
+  if (wrong === a) return { cat: 'half', text: '忘记减了。' };
+  return null;
+}
+
+/* ---------- 乘法表 ---------- */
+function m9Build(a, b){
+  const ans = a * b;
+  return {
+    text: `${a} × ${b}`, expr: `${a}*${b}`, answer: ans,
+    hint: `背一背乘法表：${CN[a]}${CN[b]}……后面是几？`,
+    steps: [tablePhrase(a, b), `${a} × ${b} = ${ans}`]
+  };
+}
+function m9Diag(a, b, wrong){
+  const ans = a * b;
+  if (wrong === ans) return null;
+  if (wrong === a + b) return { cat: 'op', text: `算成加法了：${a} + ${b} = ${a + b}，但 ${a} × ${b} = ${ans}。` };
+  for (let x = 2; x <= 9; x++){
+    if (x !== b && a * x === wrong) return { cat: 'table', text: `是不是记串了？${a} × ${x} 才是 ${wrong}；${tablePhrase(a, b)}，${a} × ${b} = ${ans}。` };
+    if (x !== a && x * b === wrong) return { cat: 'table', text: `是不是记串了？${x} × ${b} 才是 ${wrong}；${tablePhrase(a, b)}，${a} × ${b} = ${ans}。` };
+  }
+  const d = Math.abs(wrong - ans);
+  if (d === a || d === b || d <= 2) return { cat: 'table', text: `差一点点：${tablePhrase(a, b)}，${a} × ${b} = ${ans}。` };
+  if (d === 10) return { cat: 'calc', text: `十位记错了：${tablePhrase(a, b)}。` };
+  return null;
+}
+
+/* ---------- 乘法里末尾带 0 的：20×3、300×4、240×3、20×30、23×20 ---------- */
+function mulxBuild(a, b){
+  const za = zeros(a), zb = zeros(b), z = za + zb, A = a / 10 ** za, B = b / 10 ** zb;
+  const P = A * B, ans = a * b;
+  const steps = z ? [`${A} × ${B} = ${P}`, `在后面添 ${z} 个 0：${ans}`] : [`${a} × ${b} = ${ans}`];
+  const hint = z ? `先把 0 放一边：算 ${A} × ${B}，再在结果后面添 ${z} 个 0。` : `分开乘，再相加。`;
+  return { text: `${a} × ${b}`, expr: `${a}*${b}`, answer: ans, hint, steps };
+}
+function mulxDiag(a, b, wrong){
+  const ans = a * b;
+  if (wrong === ans) return null;
+  const za = zeros(a), zb = zeros(b), z = za + zb, A = a / 10 ** za, B = b / 10 ** zb, P = A * B;
+  if (z && wrong === P) return { cat: 'zero', text: `乘对了，但别忘了在后面添 ${z} 个 0。` };
+  if (wrong === ans * 10) return { cat: 'zero', text: `只添 ${z} 个 0 就够了。` };
+  if (z >= 2 && wrong === P * 10 ** (z - 1)) return { cat: 'zero', text: `少添了一个 0，一共要添 ${z} 个。` };
+  if (wrong === a + b) return { cat: 'op', text: '算成加法了。这是乘法。' };
+  for (let x = 2; x <= 9; x++)
+    if (x !== B && A * x * 10 ** zb === wrong) return { cat: 'table', text: `是不是把 ${b} 记成了 ${x * 10 ** zb}？${tablePhrase(A, B)}，${a} × ${b} = ${ans}。` };
+  return null;
+}
+
+/* ---------- 两位数乘一位数：27×8 ---------- */
+function m2d1Build(a, b){
+  const t = Math.floor(a / 10), o = a % 10, T = 10 * t * b, O = o * b, ans = a * b;
+  return {
+    text: `${a} × ${b}`, expr: `${a}*${b}`, answer: ans,
+    hint: `把 ${a} 拆成 ${10 * t} 和 ${o}：先算 ${10 * t} × ${b}，再算 ${o} × ${b}，最后把两个结果加起来。`,
+    steps: [`${10 * t} × ${b} = ${T}`, `${o} × ${b} = ${O}`, `${T} + ${O} = ${ans}`]
+  };
+}
+function m2d1Diag(a, b, wrong){
+  const ans = a * b;
+  if (wrong === ans) return null;
+  if (wrong === a + b) return { cat: 'op', text: '算成加法了。这是乘法。' };
+  const t = Math.floor(a / 10), o = a % 10, T = 10 * t * b, O = o * b;
+  if (wrong === T || wrong === O)
+    return { cat: 'half', text: `只算了一半：${10 * t} × ${b} = ${T}，${o} × ${b} = ${O}，两个结果要加起来。` };
+  if (wrong === t * b + O) return { cat: 'zero', text: `${10 * t} × ${b} = ${T}，不是 ${t * b}（后面的 0 别丢）。` };
+  for (let x = 2; x <= 9; x++){
+    if (x !== b && wrong === T + o * x) return { cat: 'table', text: `个位这一步记串了：${o} × ${b} 是 ${O}，不是 ${o * x}。` };
+    if (x !== b && wrong === 10 * t * x + O) return { cat: 'table', text: `整十这一步记串了：${10 * t} × ${b} 是 ${T}，不是 ${10 * t * x}。` };
+    if (x !== b && wrong === a * x) return { cat: 'table', text: `是不是把 ${b} 记成了 ${x}？${a} × ${b} = ${ans}。` };
+  }
+  if (O >= 10 && wrong === T + O % 10) return { cat: 'carry', text: `${o} × ${b} = ${O}，十位上的 ${Math.floor(O / 10)} 别丢。` };
+  if (Math.abs(wrong - ans) === 10 || Math.abs(wrong - ans) === 100) return { cat: 'calc', text: `最后一步加法：${T} + ${O} = ${ans}。` };
+  return null;
+}
+
+/* ---------- 两位数乘两位数：23×12 ---------- */
+function m2d2Build(a, b){
+  const t = b - b % 10, o = b % 10, X = a * t, Y = a * o, ans = a * b;
+  return {
+    text: `${a} × ${b}`, expr: `${a}*${b}`, answer: ans,
+    hint: `把 ${b} 拆成 ${t} 和 ${o}：先算 ${a} × ${t}，再算 ${a} × ${o}，最后加起来。`,
+    steps: [`${a} × ${t} = ${X}`, `${a} × ${o} = ${Y}`, `${X} + ${Y} = ${ans}`]
+  };
+}
+function m2d2Diag(a, b, wrong){
+  const ans = a * b;
+  if (wrong === ans) return null;
+  const t = b - b % 10, o = b % 10, X = a * t, Y = a * o;
+  if (wrong === a + b) return { cat: 'op', text: '算成加法了。这是乘法。' };
+  if (wrong === X || wrong === Y)
+    return { cat: 'half', text: `只算了一半：${a} × ${t} = ${X}，${a} × ${o} = ${Y}，两个结果要加起来。` };
+  if (wrong === a * Math.floor(t / 10) + Y) return { cat: 'zero', text: `${a} × ${t} = ${X}，不是 ${a * Math.floor(t / 10)}（后面的 0 别丢）。` };
+  const d = wrong - ans;
+  if (Math.abs(d) === 10 || Math.abs(d) === 100) return { cat: 'calc', text: `最后一步加法：${X} + ${Y} = ${ans}。` };
+  if (Math.abs(d) === a) return { cat: 'table', text: `有一处乘法差了一组：${a} × ${o} 是 ${Y}，${a} × ${t} 是 ${X}。` };
+  return null;
+}
+
+/* ---------- 混合运算 ---------- */
+function maddBuild(a, b, c){
+  const ab = a * b, ans = ab + c;
+  return { text: `${a} × ${b} + ${c}`, expr: `${a}*${b}+${c}`, answer: ans,
+    hint: `先算乘法 ${a} × ${b}，算出来的数再加 ${c}。`,
+    steps: [`先算乘法：${a} × ${b} = ${ab}`, `再算加法：${ab} + ${c} = ${ans}`] };
+}
+function msubBuild(a, b, c){
+  const ab = a * b, ans = ab - c;
+  return { text: `${a} × ${b} − ${c}`, expr: `${a}*${b}-${c}`, answer: ans,
+    hint: `先算乘法 ${a} × ${b}，算出来的数再减 ${c}。`,
+    steps: [`先算乘法：${a} × ${b} = ${ab}`, `再算减法：${ab} − ${c} = ${ans}`] };
+}
+function mxDiag(a, b, c, ab, ans, wrong, plus){
+  if (wrong === ans) return null;
+  if (wrong === ab) return { cat: 'half', text: `乘法算对了（${ab}），别忘了后面还要${plus ? '加' : '减'} ${c}。` };
+  for (let x = 2; x <= 9; x++){
+    if (x !== b && a * x + (plus ? c : -c) === wrong) return { cat: 'table', text: `乘法记串了：${a} × ${b} 是 ${ab}，不是 ${a * x}。` };
+    if (x !== a && x * b + (plus ? c : -c) === wrong) return { cat: 'table', text: `乘法记串了：${a} × ${b} 是 ${ab}，不是 ${x * b}。` };
+  }
+  if (Math.abs(wrong - ans) < 10) return { cat: 'calc', text: `最后一步算错了：${ab} ${plus ? '+' : '−'} ${c} = ${ans}。` };
+  if (!plus && wrong === ab + c) return { cat: 'op', text: `最后一步是减法：${ab} − ${c} = ${ans}。` };
+  if (plus && wrong === ab - c && ab - c !== ans) return { cat: 'op', text: `最后一步是加法：${ab} + ${c} = ${ans}。` };
+  return null;
+}
+function amBuild(a, b, c){
+  const bc = b * c, ans = a + bc;
+  return { text: `${a} + ${b} × ${c}`, expr: `${a}+${b}*${c}`, answer: ans,
+    hint: `先算乘法 ${b} × ${c}，再加 ${a}。不是从左往右算哦。`,
+    steps: [`先算乘法：${b} × ${c} = ${bc}`, `再算加法：${a} + ${bc} = ${ans}`] };
+}
+function smBuild(a, b, c){
+  const bc = b * c, ans = a - bc;
+  return { text: `${a} − ${b} × ${c}`, expr: `${a}-${b}*${c}`, answer: ans,
+    hint: `先算乘法 ${b} × ${c}，再用 ${a} 去减它。不是从左往右算哦。`,
+    steps: [`先算乘法：${b} × ${c} = ${bc}`, `再算减法：${a} − ${bc} = ${ans}`] };
+}
+function asmDiag(a, b, c, bc, ans, wrong, plus){
+  if (wrong === ans) return null;
+  if (wrong === (plus ? a + b : a - b) * c) return { cat: 'order', text: `要先算乘法，再算${plus ? '加' : '减'}法：${b} × ${c} = ${bc}，然后 ${a} ${plus ? '+' : '−'} ${bc}。` };
+  if (wrong === bc) return { cat: 'half', text: `乘法算对了（${bc}），别忘了前面还有 ${a}。` };
+  for (let x = 2; x <= 9; x++){
+    if (x !== c && a + (plus ? 1 : -1) * b * x === wrong) return { cat: 'table', text: `乘法记串了：${b} × ${c} 是 ${bc}，不是 ${b * x}。` };
+    if (x !== b && a + (plus ? 1 : -1) * x * c === wrong) return { cat: 'table', text: `乘法记串了：${b} × ${c} 是 ${bc}，不是 ${x * c}。` };
+  }
+  if (Math.abs(wrong - ans) < 10) return { cat: 'calc', text: `最后一步算错了：${a} ${plus ? '+' : '−'} ${bc} = ${ans}。` };
+  return null;
+}
+function parenBuild(a, b, c, plus){
+  const inner = plus ? a + b : a - b, ans = inner * c;
+  return { text: `(${a} ${plus ? '+' : '−'} ${b}) × ${c}`, expr: `(${a}${plus ? '+' : '-'}${b})*${c}`, answer: ans,
+    hint: `括号优先：先把括号里的算出来，再乘 ${c}。`,
+    steps: [`先算括号里的：${a} ${plus ? '+' : '−'} ${b} = ${inner}`, `再算：${inner} × ${c} = ${ans}`] };
+}
+function parenDiag(a, b, c, plus, inner, ans, wrong){
+  if (wrong === ans) return null;
+  if (wrong === (plus ? a + b * c : a - b * c)) return { cat: 'order', text: '有括号要先算括号里的，再乘外面的数。' };
+  if (wrong === inner) return { cat: 'half', text: `括号里算对了（${inner}），别忘了还要乘 ${c}。` };
+  if (inner % 10 === 0 && wrong === inner / 10 * c) return { cat: 'zero', text: `${inner} × ${c}：${inner / 10} × ${c} = ${inner / 10 * c}，后面添 1 个 0。` };
+  for (let x = 2; x <= 9; x++)
+    if (x !== c && inner * x === wrong) return { cat: 'table', text: `是不是乘错了？${inner} × ${c} = ${ans}，不是 ${inner} × ${x}。` };
+  return null;
+}
+function caddBuild(a, b, c){
+  const ab = a + b, ans = ab + c;
+  return { text: `${a} + ${b} + ${c}`, expr: `${a}+${b}+${c}`, answer: ans,
+    hint: `从左往右：先算 ${a} + ${b} = ？`,
+    steps: [`${a} + ${b} = ${ab}`, `${ab} + ${c} = ${ans}`] };
+}
+function casBuild(a, b, c){
+  const ab = a + b, ans = ab - c;
+  return { text: `${a} + ${b} − ${c}`, expr: `${a}+${b}-${c}`, answer: ans,
+    hint: `从左往右：先算 ${a} + ${b} = ？再减 ${c}。`,
+    steps: [`${a} + ${b} = ${ab}`, `${ab} − ${c} = ${ans}`] };
+}
+function caddDiag(a, b, c, ab, ans, wrong, sub){
+  if (wrong === ans) return null;
+  if (wrong === ab) return { cat: 'half', text: `前两个数算对了（${ab}），别忘了${sub ? '还要减' : '还要加'} ${c}。` };
+  if (sub && wrong === ab + c) return { cat: 'op', text: `最后一步是减法：${ab} − ${c} = ${ans}。` };
+  if (!sub && wrong === ab - c && ab - c !== ans) return { cat: 'op', text: `最后一步是加法：${ab} + ${c} = ${ans}。` };
+  if (sub && wrong === a + (b - c) && b - c >= 0) return { cat: 'order', text: `从左往右算：先算 ${a} + ${b} = ${ab}，再减 ${c}。` };
+  if (Math.abs(wrong - ans) < 10) return { cat: 'calc', text: `最后一步算错了：${ab} ${sub ? '−' : '+'} ${c} = ${ans}。` };
+  return null;
+}
+
+/* ---------- 除法（拓展） ---------- */
+function d9Build(d, q){
+  const n = d * q;
+  return { text: `${n} ÷ ${d}`, expr: `${n}/${d}`, answer: q,
+    hint: `除法是乘法倒过来：${d} × ？ = ${n}`,
+    steps: [tablePhrase(d, q), `${n} ÷ ${d} = ${q}`] };
+}
+function d9Diag(d, q, wrong){
+  const n = d * q;
+  if (wrong === q) return null;
+  for (let x = 2; x <= 9; x++)
+    if (x !== q && d * x === d * wrong) return { cat: 'table', text: `是不是记混了？${d} × ${wrong} = ${d * wrong}，不是 ${n}。${tablePhrase(d, q)}。` };
+  if (d * wrong >= 4 && d * wrong <= 81) return { cat: 'table', text: `${d} × ${wrong} = ${d * wrong}，不是 ${n}。想一想：${d} 乘几等于 ${n}？` };
+  if (Math.abs(wrong - q) === 1) return { cat: 'table', text: `差一点：${tablePhrase(d, q)}，${n} ÷ ${d} = ${q}。` };
+  return null;
+}
+function d9rBuild(n, d){
+  const q = Math.floor(n / d), r = n % d;
+  return { text: `${n} ÷ ${d}`, expr: null, answer: [q, r],
+    hint: `想一想：${d} × 几 最接近 ${n} 又不超过它？剩下不够除的就是余数。`,
+    steps: [`${d} × ${q} = ${d * q}（不超过 ${n}）`, `${n} − ${d * q} = ${r}`, `所以商 ${q}，余 ${r}`] };
+}
+function d9rDiag(n, d, wrong){
+  const q = Math.floor(n / d), r = n % d;
+  const wq = +wrong[0], wr = +wrong[1];
+  if (wq === q && wr === r) return null;
+  if (wr >= d) return { cat: 'calc', text: `余数要比除数小：余数不能是 ${wr}，因为 ${wr} 里还能再分出一个 ${d}。` };
+  if (wq * d + wr === n) return { cat: 'calc', text: `除数 × 商 + 余数 要正好等于被除数：${d} × ${wq} + ${wr} = ${wq * d + wr}，不等于 ${n}。` };
+  return { cat: 'table', text: `想：${d} × ${q} = ${d * q}，${n} − ${d * q} = ${r}。` };
+}
+
+/* ---------- 题型登记 ---------- */
+const R = (lo, hi) => { const r = []; for (let i = lo; i <= hi; i++) r.push(i); return r; };
+function CB(A, B, f){ const o = []; for (const a of A) for (const b of B) if (!f || f(a, b)) o.push({ a, b }); return o; }
+/* 把一组数变成整十 / 整百：带 ab 的两个数都变（整十数加整十数、整十数乘整十数），不带的只变第一个数 */
+const x10 = arr => arr.map(p => ({ a: p.a * 10, b: p.b }));
+const x10ab = arr => arr.map(p => ({ a: p.a * 10, b: p.b * 10 }));
+const x100 = arr => arr.map(p => ({ a: p.a * 100, b: p.b }));
+const x100ab = arr => arr.map(p => ({ a: p.a * 100, b: p.b * 100 }));
+
+const FAM = {
+  add:   { build: p => addBuild(p.a, p.b),                diag: (p, w) => addDiag(p.a, p.b, w) },
+  sub:   { build: p => subBuild(p.a, p.b),                diag: (p, w) => subDiag(p.a, p.b, w) },
+  /* 几百几十数加减整十、整百：加还是减写在题目参数里 */
+  op:    { build: p => (p.op === '+' ? addBuild(p.a, p.b) : subBuild(p.a, p.b)),
+           diag:  (p, w) => (p.op === '+' ? addDiag(p.a, p.b, w) : subDiag(p.a, p.b, w)) },
+  m9:    { build: p => m9Build(p.a, p.b),                 diag: (p, w) => m9Diag(p.a, p.b, w) },
+  mulx:  { build: p => mulxBuild(p.a, p.b),               diag: (p, w) => mulxDiag(p.a, p.b, w) },
+  m2d1:  { build: p => m2d1Build(p.a, p.b),               diag: (p, w) => m2d1Diag(p.a, p.b, w) },
+  m2d2:  { build: p => m2d2Build(p.a, p.b),               diag: (p, w) => m2d2Diag(p.a, p.b, w) },
+  madd:  { build: p => maddBuild(p.a, p.b, p.c),          diag: (p, w) => mxDiag(p.a, p.b, p.c, p.a * p.b, p.a * p.b + p.c, w, true) },
+  msub:  { build: p => msubBuild(p.a, p.b, p.c),          diag: (p, w) => mxDiag(p.a, p.b, p.c, p.a * p.b, p.a * p.b - p.c, w, false) },
+  am:    { build: p => amBuild(p.a, p.b, p.c),            diag: (p, w) => asmDiag(p.a, p.b, p.c, p.b * p.c, p.a + p.b * p.c, w, true) },
+  sm:    { build: p => smBuild(p.a, p.b, p.c),            diag: (p, w) => asmDiag(p.a, p.b, p.c, p.b * p.c, p.a - p.b * p.c, w, false) },
+  paren: { build: p => parenBuild(p.a, p.b, p.c, p.plus), diag: (p, w) => parenDiag(p.a, p.b, p.c, p.plus, p.plus ? p.a + p.b : p.a - p.b, (p.plus ? p.a + p.b : p.a - p.b) * p.c, w) },
+  cadd:  { build: p => caddBuild(p.a, p.b, p.c),          diag: (p, w) => caddDiag(p.a, p.b, p.c, p.a + p.b, p.a + p.b + p.c, w, false) },
+  cas:   { build: p => casBuild(p.a, p.b, p.c),           diag: (p, w) => caddDiag(p.a, p.b, p.c, p.a + p.b, p.a + p.b - p.c, w, true) },
+  d9:    { build: p => d9Build(p.a, p.b),                 diag: (p, w) => d9Diag(p.a, p.b, w) },
+  d9r:   { build: p => d9rBuild(p.a, p.b),                diag: (p, w) => d9rDiag(p.a, p.b, w) }
+};
+
+const KINDS = {};
+function defKind(id, fam, sub, par, pool){ KINDS[id] = { id, fam, sub, par, pool }; }
+
+/* --- 20 以内 --- */
+defKind('a10',  'add', '10 以内加法', 4, () => CB(R(1, 9), R(1, 9), (a, b) => a <= b && a + b <= 10));
+defKind('s10',  'sub', '10 以内减法', 4, () => CB(R(2, 10), R(1, 9), (a, b) => b < a));
+defKind('a20n', 'add', '20 以内加法', 4, () => CB(R(10, 18), R(1, 9), (a, b) => a + b <= 20 && d10(a) + b < 10));
+defKind('a20c', 'add', '凑十法',       5, () => CB(R(2, 9), R(2, 9), (a, b) => a <= b && a + b >= 10));
+defKind('s20n', 'sub', '20 以内减法', 4, () => CB(R(11, 20), R(1, 9), (a, b) => d10(a) >= b));
+defKind('s20b', 'sub', '破十法',       5, () => CB(R(11, 18), R(2, 9), (a, b) => d10(a) < b));
+/* --- 100 以内 --- */
+defKind('t10a', 'add', '整十数加法', 4, () => x10ab(CB(R(1, 9), R(1, 9), (h, k) => h + k <= 10)));
+defKind('t10s', 'sub', '整十数减法', 4, () => x10ab(CB(R(2, 9), R(1, 9), (h, k) => k < h)));
+defKind('a2d1n', 'add', '两位数加一位数', 5, () => CB(R(11, 99), R(2, 9), (a, b) => d10(a) + b < 10));
+defKind('a2d1c', 'add', '进位加法',       6, () => CB(R(11, 98), R(2, 9), (a, b) => d10(a) > 0 && d10(a) + b >= 10 && a + b <= 100));
+defKind('s2d1n', 'sub', '两位数减一位数', 5, () => CB(R(12, 99), R(2, 9), (a, b) => d10(a) >= b));
+defKind('s2d1b', 'sub', '退位减法',       6, () => CB(R(21, 99), R(2, 9), (a, b) => d10(a) > 0 && d10(a) < b));
+defKind('a2d2n', 'add', '两位数加两位数', 7, () => CB(R(11, 84), R(11, 89), (a, b) => d10(a) && d10(b) && d10(a) + d10(b) < 10 && a + b < 100));
+defKind('a2d2c', 'add', '进位加法',       8, () => CB(R(11, 89), R(11, 89), (a, b) => d10(a) && d10(b) && d10(a) + d10(b) >= 10 && a + b <= 100));
+defKind('s2d2n', 'sub', '两位数减两位数', 7, () => CB(R(21, 99), R(11, 89), (a, b) => a > b && d10(a) && d10(b) && d10(a) >= d10(b)));
+defKind('s2d2b', 'sub', '退位减法',       8, () => CB(R(21, 99), R(11, 89), (a, b) => a > b && d10(a) && d10(b) && d10(a) < d10(b)));
+/* --- 乘法表 --- */
+/* 「乘 6」这样的关卡：收所有带 6 的句子（6×2…6×9 和 2×6…9×6），共 15 句 */
+const hasFac = (...fs) => CB(R(2, 9), R(2, 9), (a, b) => fs.includes(a) || fs.includes(b));
+defKind('m9a', 'm9', '乘法表 ×2 ×3', 3, () => hasFac(2, 3));
+defKind('m9b', 'm9', '乘法表 ×4 ×5', 3, () => CB(R(2, 9), R(2, 9), (a, b) => ([4, 5].includes(a) || [4, 5].includes(b)) && ![2, 3].includes(a) && ![2, 3].includes(b)));
+defKind('m9c', 'm9', '乘法表 ×6',    3, () => hasFac(6));
+defKind('m9d', 'm9', '乘法表 ×7',    3, () => hasFac(7));
+defKind('m9e', 'm9', '乘法表 ×8',    3, () => hasFac(8));
+defKind('m9f', 'm9', '乘法表 ×9',    3, () => hasFac(9));
+defKind('m9',  'm9', '乘法表',       3, () => CB(R(2, 9), R(2, 9)));
+/* --- 三位数 --- */
+defKind('h100a', 'add', '整百数加法', 4, () => x100ab(CB(R(1, 9), R(1, 9), (h, k) => h + k <= 9)));
+defKind('h100s', 'sub', '整百数减法', 4, () => x100ab(CB(R(2, 9), R(1, 9), (h, k) => k < h)));
+defKind('ht',    'op',  '几百几十数加减', 6, () => {
+  const o = [];
+  for (let A = 11; A <= 99; A++){
+    if (!d10(A)) continue;
+    for (let k = 1; k <= 9; k++){ if (A + k <= 99) o.push({ a: A * 10, b: k * 10, op: '+' }); if (A - k >= 10) o.push({ a: A * 10, b: k * 10, op: '-' }); }
+    for (let h = 1; h <= 8; h++){ if (A + h * 10 <= 99) o.push({ a: A * 10, b: h * 100, op: '+' }); if (A - h * 10 >= 1) o.push({ a: A * 10, b: h * 100, op: '-' }); }
+  }
+  return o;
+});
+defKind('a3d2n', 'add', '三位数加两位数', 8,  () => CB(R(100, 999), R(10, 99), (a, b) => d10(a) && d10(b) && d10(a) + d10(b) < 10 && t10(a) + t10(b) < 10 && a + b <= 999));
+defKind('a3d2c', 'add', '进位加法',      9,  () => CB(R(100, 999), R(10, 99), (a, b) => d10(a) && d10(b) && d10(a) + d10(b) >= 10 && a + b <= 999));
+defKind('s3d2n', 'sub', '三位数减两位数', 8,  () => CB(R(101, 999), R(10, 99), (a, b) => d10(a) && d10(b) && d10(a) >= d10(b) && t10(a) >= t10(b)));
+defKind('s3d2b', 'sub', '退位减法',      9,  () => CB(R(101, 999), R(10, 99), (a, b) => d10(a) && d10(b) && d10(a) < d10(b)));
+defKind('a3d3n', 'add', '三位数加三位数', 10, () => CB(R(100, 899), R(100, 899), (a, b) => carryCount(a, b) === 0 && a + b <= 999));
+defKind('a3d3c', 'add', '进位加法',      12, () => CB(R(100, 998), R(100, 998), (a, b) => carryCount(a, b) === 1 && a + b <= 1998));
+defKind('a3d3cc','add', '连续进位加法',  13, () => CB(R(100, 998), R(100, 998), (a, b) => carryCount(a, b) >= 2 && a + b <= 1998));
+defKind('s3d3n', 'sub', '三位数减三位数', 10, () => CB(R(101, 999), R(100, 998), (a, b) => a > b && borrowCount(a, b) === 0));
+defKind('s3d3b', 'sub', '退位减法',      12, () => CB(R(101, 999), R(100, 998), (a, b) => a > b && borrowCount(a, b) === 1));
+defKind('s3d3bb','sub', '连续退位减法',  13, () => CB(R(101, 999), R(100, 998), (a, b) => a > b && borrowCount(a, b) >= 2));
+/* --- 两位数乘一位数 --- */
+defKind('m10x1',  'mulx',  '整十数乘一位数', 4, () => x10(CB(R(1, 9), R(2, 9))));
+defKind('m100x1', 'mulx',  '整百数乘一位数', 5, () => x100(CB(R(1, 9), R(2, 9))));
+defKind('m2d1n',  'm2d1',  '两位数乘一位数', 6, () => CB(R(11, 99), R(2, 9), (a, b) => d10(a) && d10(a) * b < 10 && t10(a) * b < 10));
+defKind('m2d1c1', 'm2d1',  '进位乘法',       9, () => CB(R(11, 99), R(2, 9), (a, b) => d10(a) && d10(a) * b >= 10 && a * b < 100));
+defKind('m2d1c2', 'm2d1',  '进位乘法',      10, () => CB(R(11, 99), R(2, 9), (a, b) => d10(a) && a * b >= 100));
+defKind('mhtx1',  'mulx',  '几百几十乘一位数', 7, () => x10(CB(R(11, 99), R(2, 9), (A, b) => d10(A) && d10(A) * b < 10 && t10(A) * b < 10)));
+/* --- 混合运算 --- */
+defKind('cadd', 'cadd', '连加', 9, () => {
+  const o = [];
+  for (const ab of CB(R(11, 49), R(11, 49), () => true))
+    for (const c of [4, 6, 7, 8, 9, 10, 20, 30]) if (ab.a + ab.b + c <= 111) o.push({ a: ab.a, b: ab.b, c });
+  return o;
+});
+defKind('cas', 'cas', '加减混合', 11, () => {
+  const o = [];
+  for (const ab of CB(R(12, 79), R(12, 79), () => true))
+    for (const c of R(11, 59)) if (ab.a + ab.b - c >= 10 && ab.a + ab.b - c <= 90 && c !== ab.b) o.push({ a: ab.a, b: ab.b, c });
+  return o;
+});
+defKind('madd', 'madd', '乘加', 7, () => CB(R(2, 9), R(2, 9), () => true).flatMap(p => R(2, 30).map(c => ({ a: p.a, b: p.b, c }))));
+defKind('msub', 'msub', '乘减', 7, () => CB(R(3, 9), R(2, 9), () => true).flatMap(p => R(2, Math.min(30, p.a * p.b - 1)).map(c => ({ a: p.a, b: p.b, c }))));
+defKind('am', 'am', '先乘后加', 7, () => {
+  const o = [];
+  for (const bc of CB(R(2, 9), R(2, 9), () => true)) for (const a of R(2, 30)) if (a + bc.a * bc.b <= 99) o.push({ a, b: bc.a, c: bc.b });
+  return o;
+});
+defKind('sm', 'sm', '先乘后减', 7, () => CB(R(2, 9), R(2, 9), () => true).flatMap(p => R(1, 30).map(x => ({ a: p.a * p.b + x, b: p.a, c: p.b }))));
+defKind('paren', 'paren', '小括号', 10, () => {
+  const o = [];
+  for (const ab of CB(R(2, 20), R(2, 20), (a, b) => a + b <= 30)) for (const c of R(2, 9)) if ((ab.a + ab.b) * c <= 200) o.push({ a: ab.a, b: ab.b, c, plus: true });
+  for (const ab of CB(R(5, 30), R(1, 29), (a, b) => b < a)) for (const c of R(2, 9)) if ((ab.a - ab.b) * c <= 200 && ab.a - ab.b >= 2) o.push({ a: ab.a, b: ab.b, c, plus: false });
+  return o;
+});
+/* --- 拓展题库 --- */
+defKind('d9l', 'd9', '表内除法', 4, () => CB(R(2, 5), R(2, 9)));
+defKind('d9h', 'd9', '表内除法', 4, () => CB(R(6, 9), R(2, 9)));
+defKind('d9',  'd9', '表内除法', 4, () => CB(R(2, 9), R(2, 9)));
+defKind('d9rs', 'd9r', '有余数的除法', 9,  () => CB(R(3, 20), R(2, 5), (n, d) => n > d && n % d >= 1));
+defKind('d9r',  'd9r', '有余数的除法', 10, () => CB(R(5, 60), R(2, 9), (n, d) => n > d && n % d >= 1));
+defKind('m10x10', 'mulx', '整十数乘整十数', 6, () => x10ab(CB(R(1, 9), R(1, 9))));   /* 两个数都乘 10：30 × 40 */
+defKind('m2d2t',  'mulx', '两位数乘整十数', 8, () => { const o = []; for (const a of R(12, 99)){ if (!d10(a)) continue; for (const u of R(2, 9)) o.push({ a, b: u * 10 }); } return o; });
+defKind('m2d2e',  'm2d2', '两位数乘两位数', 20, () => CB(R(11, 33), R(11, 33), (a, b) => d10(a) && d10(b)));
+defKind('m2d2',   'm2d2', '两位数乘两位数', 26, () => CB(R(12, 98), R(12, 98), (a, b) => d10(a) && d10(b)));
+
+/* ---------- 知识点与关卡 ---------- */
+const SKILLS = [
+  { id: 'add20', name: '20 以内加减', icon: '🔟', color: '#4ade80', ext: false,
+    desc: '10 以内、20 以内的加减，先把手速练起来',
+    stages: [
+      { label: '10 以内热身', kinds: { a10: 1, s10: 1 } },
+      { label: '十几加、减一位', kinds: { a20n: 1, s20n: 1 } },
+      { label: '凑十法', kinds: { a20c: 1 } },
+      { label: '破十法', kinds: { s20b: 1 } },
+      { label: '进位加、退位减', kinds: { a20c: 1, s20b: 1 } },
+      { label: '20 以内加法', kinds: { a20c: 2, a20n: 1 } },
+      { label: '20 以内减法', kinds: { s20b: 2, s20n: 1 } },
+      { label: '加减混合', kinds: { a20c: 1, s20b: 1, a20n: 1, s20n: 1 } },
+      { label: '提速', kinds: { a20c: 2, s20b: 2, a20n: 1, s20n: 1 } },
+      { label: '终点冲刺', kinds: { a10: 1, s10: 1, a20c: 2, s20b: 2, a20n: 1, s20n: 1 } }
+    ] },
+  { id: 'add100', name: '100 以内加减', icon: '💯', color: '#2dd4bf', ext: false,
+    desc: '两位数的进位加、退位减',
+    stages: [
+      { label: '整十数加减', kinds: { t10a: 1, t10s: 1 } },
+      { label: '两位数加减一位数', kinds: { a2d1n: 1, s2d1n: 1 } },
+      { label: '进位加法', kinds: { a2d1c: 1 } },
+      { label: '退位减法', kinds: { s2d1b: 1 } },
+      { label: '进位、退位混合', kinds: { a2d1c: 1, s2d1b: 1, a2d1n: 1, s2d1n: 1 } },
+      { label: '两位数加两位数', kinds: { a2d2n: 2, a2d2c: 1 } },
+      { label: '两位数减两位数', kinds: { s2d2n: 2, s2d2b: 1 } },
+      { label: '进位加法', kinds: { a2d2c: 1 } },
+      { label: '退位减法', kinds: { s2d2b: 1 } },
+      { label: '百以内大冲关', kinds: { a2d1c: 1, s2d1b: 1, a2d2n: 1, s2d2n: 1, a2d2c: 2, s2d2b: 2 } }
+    ] },
+  { id: 'mul', name: '乘法表', icon: '✖️', color: '#fbbf24', ext: false,
+    desc: '2 到 9 的乘法，练到张口就来',
+    stages: [
+      { label: '乘 2、乘 3', kinds: { m9a: 1 } },
+      { label: '乘 4、乘 5', kinds: { m9b: 1 } },
+      { label: '乘 6', kinds: { m9c: 1 } },
+      { label: '乘 7', kinds: { m9d: 1 } },
+      { label: '乘 8', kinds: { m9e: 1 } },
+      { label: '乘 9', kinds: { m9f: 1 } },
+      { label: '2 到 5 全部', kinds: { m9a: 1, m9b: 2 } },
+      { label: '6 到 9 全部', kinds: { m9c: 1, m9d: 1, m9e: 1, m9f: 1 } },
+      { label: '整张乘法表', kinds: { m9: 1 } },
+      { label: '终极挑战', kinds: { m9: 4, m10x1: 1 } }
+    ] },
+  { id: 'add1000', name: '三位数加减', icon: '🔢', color: '#60a5fa', ext: false,
+    desc: '像 128 + 35、365 + 278 这样的大数',
+    stages: [
+      { label: '整百数加减', kinds: { h100a: 1, h100s: 1 } },
+      { label: '几百几十数', kinds: { ht: 1 } },
+      { label: '三位数加两位数', kinds: { a3d2n: 1 } },
+      { label: '三位数减两位数', kinds: { s3d2n: 1 } },
+      { label: '进位加法', kinds: { a3d2c: 1 } },
+      { label: '退位减法', kinds: { s3d2b: 1 } },
+      { label: '三位数加三位数', kinds: { a3d3n: 1, a3d3c: 1 } },
+      { label: '三位数减三位数', kinds: { s3d3n: 1, s3d3b: 1 } },
+      { label: '连续进位、退位', kinds: { a3d3cc: 1, s3d3bb: 1 } },
+      { label: '千以内大冲关', kinds: { a3d2c: 2, s3d2b: 2, a3d3c: 2, s3d3b: 2, a3d3cc: 1, s3d3bb: 1 } }
+    ] },
+  { id: 'mul1d', name: '两位数乘一位数', icon: '🧮', color: '#f472b6', ext: false,
+    desc: '像 27 × 8、68 × 7 这样拆开来算',
+    stages: [
+      { label: '整十数乘一位数', kinds: { m10x1: 1 } },
+      { label: '整百数乘一位数', kinds: { m100x1: 1 } },
+      { label: '不进位', kinds: { m2d1n: 1 } },
+      { label: '个位进位', kinds: { m2d1c1: 1 } },
+      { label: '进到百位', kinds: { m2d1c2: 1 } },
+      { label: '几百几十乘一位数', kinds: { mhtx1: 1 } },
+      { label: '进位乘法', kinds: { m2d1c1: 1, m2d1c2: 1 } },
+      { label: '混合', kinds: { m2d1n: 1, m2d1c1: 1, m2d1c2: 1 } },
+      { label: '大数字进位', kinds: { m2d1c2: 1 } },
+      { label: '终极挑战', kinds: { m10x1: 1, m100x1: 1, m2d1n: 1, m2d1c1: 2, m2d1c2: 2, mhtx1: 1 } }
+    ] },
+  { id: 'mixed', name: '混合运算', icon: '🎲', color: '#a78bfa', ext: false,
+    desc: '连加连减、乘加乘减、小括号，先算谁后算谁',
+    stages: [
+      { label: '连加', kinds: { cadd: 1 } },
+      { label: '连加提速', kinds: { cadd: 1 } },
+      { label: '加减混合', kinds: { cas: 1 } },
+      { label: '加减混合提速', kinds: { cas: 1 } },
+      { label: '乘加', kinds: { madd: 1 } },
+      { label: '乘减', kinds: { msub: 1 } },
+      { label: '先乘后加减', kinds: { am: 1, sm: 1 } },
+      { label: '小括号', kinds: { paren: 1 } },
+      { label: '混合冲刺', kinds: { madd: 1, msub: 1, am: 1, sm: 1 } },
+      { label: '四则大冲关', kinds: { cadd: 1, cas: 1, madd: 1, msub: 1, am: 1, sm: 1, paren: 1 } }
+    ] },
+  { id: 'div9', name: '表内除法', icon: '➗', color: '#fb923c', ext: true,
+    desc: '像 63 ÷ 9，其实是乘法倒过来',
+    stages: [
+      { label: '除法初体验', kinds: { d9l: 1 } },
+      { label: '除 6 到 9', kinds: { d9h: 1, d9l: 1 } },
+      { label: '除 6 到 9', kinds: { d9h: 1 } },
+      { label: '大数字', kinds: { d9h: 1 } },
+      { label: '混合', kinds: { d9h: 1, d9l: 1 } },
+      { label: '整张表', kinds: { d9: 1 } },
+      { label: '提速', kinds: { d9: 1 } },
+      { label: '再提速', kinds: { d9: 1 } },
+      { label: '终极挑战', kinds: { d9: 1 } },
+      { label: '除法高手', kinds: { d9: 1 } }
+    ] },
+  { id: 'divr', name: '有余数的除法', icon: '🥧', color: '#f87171', ext: true,
+    desc: '像 17 ÷ 5 = 3 余 2，先填商再填余数',
+    stages: [
+      { label: '小数字试一试', kinds: { d9rs: 1 } },
+      { label: '小数字', kinds: { d9rs: 1 } },
+      { label: '小数字提速', kinds: { d9rs: 1 } },
+      { label: '大数字初体验', kinds: { d9r: 1, d9rs: 1 } },
+      { label: '混合', kinds: { d9r: 1, d9rs: 1 } },
+      { label: '除到 9', kinds: { d9r: 1 } },
+      { label: '混合冲刺', kinds: { d9r: 1 } },
+      { label: '提速', kinds: { d9r: 1 } },
+      { label: '再提速', kinds: { d9r: 1 } },
+      { label: '终极挑战', kinds: { d9r: 1 } }
+    ] },
+  { id: 'mul2d', name: '两位数乘两位数', icon: '🚀', color: '#c084fc', ext: true,
+    desc: '像 23 × 12，拆开来算就不难',
+    stages: [
+      { label: '整十乘整十', kinds: { m10x10: 1 } },
+      { label: '两位数乘整十', kinds: { m2d2t: 1 } },
+      { label: '小数字试一试', kinds: { m2d2e: 1 } },
+      { label: '小数字', kinds: { m2d2e: 1 } },
+      { label: '混合', kinds: { m2d2e: 1, m2d2: 1 } },
+      { label: '混合', kinds: { m2d2e: 1, m2d2: 1 } },
+      { label: '大数字', kinds: { m2d2: 1 } },
+      { label: '大数字', kinds: { m2d2: 1 } },
+      { label: '提速', kinds: { m2d2: 1 } },
+      { label: '终极挑战', kinds: { m2d2: 1 } }
+    ] }
+];
+const SKILL_MAP = {};
+SKILLS.forEach(s => { SKILL_MAP[s.id] = s; });
+
+/* ---------- 出题 ---------- */
+function capPool(arr){
+  if (arr.length <= 260) return arr;
+  const step = arr.length / 260, out = [];
+  for (let i = 0; i < 260; i++) out.push(arr[Math.floor(i * step)]);
+  return out;
+}
+function poolOf(kind){
+  const k = KINDS[kind];
+  if (!k._pool) k._pool = capPool(k.pool());
+  return k._pool;
+}
+function makeProblem(kind, p){
+  const k = KINDS[kind], b = FAM[k.fam].build(p);
+  return {
+    kind, p, text: b.text, expr: b.expr, answer: b.answer, par: k.par, sub: k.sub,
+    hint: b.hint, steps: b.steps,
+    diag(w){ return FAM[k.fam].diag(p, w); }
+  };
+}
+function pKey(kind, p){ return kind + ':' + p.a + '_' + p.b + '_' + (p.c ?? '') + '_' + (p.plus ? 1 : 0) + '_' + (p.op || ''); }
+function pickKind(kinds, r){
+  let sum = 0;
+  for (const k in kinds) sum += kinds[k];
+  let x = r() * sum;
+  for (const k in kinds){ x -= kinds[k]; if (x < 0) return k; }
+  return Object.keys(kinds)[0];
+}
+/* 题袋：同一题型里把所有题都出过一遍，才开始重复。
+   bag[kind] = { seed, i }：seed 决定这一轮的出题顺序，i 记录出到第几题。 */
+function bagDraw(bag, kind, exclude){
+  const pool = poolOf(kind);
+  let st = bag[kind];
+  for (let guard = 0; guard < 14; guard++){
+    if (!st || st.i >= pool.length){ st = bag[kind] = { seed: (Math.random() * 4294967296) >>> 0, i: 0 }; }
+    const p = pool[seededOrder(pool.length, st.seed)[st.i++]];
+    if (!exclude || !exclude.has(pKey(kind, p))) return p;
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+/* 同一种题换个数字（错题复习用） */
+function variantOf(kind, p, bag){
+  return bagDraw(bag, kind, new Set([pKey(kind, p)]));
+}
+function buildQueue(bag, kinds, count){
+  const q = [], seen = new Set();
+  let guard = 0;
+  while (q.length < count && guard++ < count * 30){
+    const kind = pickKind(kinds, Math.random);
+    const p = bagDraw(bag, kind, seen);
+    seen.add(pKey(kind, p));
+    q.push(makeProblem(kind, p));
+  }
+  return q;
+}
+const TIME_MULT = { slow: 2, normal: 1, fast: 0.6 };
+function parSeconds(problem, mult){ return Math.max(2, Math.round(problem.par * mult)); }
+/* 「自由练习」里每种题型的名字（要比 sub 更具体，否则好几张卡片同名） */
+const KIND_LABEL = {
+  a10:'10 以内加法', s10:'10 以内减法', a20n:'十几加一位数', a20c:'凑十法', s20n:'20 以内不退位减', s20b:'破十法',
+  t10a:'整十数加法', t10s:'整十数减法', a2d1n:'两位数加一位数', a2d1c:'两位数加一位数（进位）', s2d1n:'两位数减一位数', s2d1b:'两位数减一位数（退位）',
+  a2d2n:'两位数加两位数（不进位）', a2d2c:'两位数加两位数（进位）', s2d2n:'两位数减两位数（不退位）', s2d2b:'两位数减两位数（退位）',
+  m9a:'×2 ×3', m9b:'×4 ×5', m9c:'×6', m9d:'×7', m9e:'×8', m9f:'×9', m9:'整张乘法表',
+  h100a:'整百数加法', h100s:'整百数减法', ht:'几百几十数加减',
+  a3d2n:'三位数加两位数（不进位）', a3d2c:'三位数加两位数（进位）', s3d2n:'三位数减两位数（不退位）', s3d2b:'三位数减两位数（退位）',
+  a3d3n:'三位数加三位数（不进位）', a3d3c:'三位数加三位数（一次进位）', a3d3cc:'连续进位加法',
+  s3d3n:'三位数减三位数（不退位）', s3d3b:'三位数减三位数（一次退位）', s3d3bb:'连续退位减法',
+  m10x1:'整十数乘一位数', m100x1:'整百数乘一位数', m2d1n:'两位数乘一位数（不进位）', m2d1c1:'两位数乘一位数（进位，不过百）', m2d1c2:'两位数乘一位数（进到百位）', mhtx1:'几百几十乘一位数',
+  cadd:'连加', cas:'加减混合', madd:'乘加', msub:'乘减', am:'先乘后加', sm:'先乘后减', paren:'小括号',
+  d9l:'除以 2～5', d9h:'除以 6～9', d9:'整张除法表', d9rs:'有余数（小数字）', d9r:'有余数（大数字）',
+  m10x10:'整十乘整十', m2d2t:'两位数乘整十', m2d2e:'小数字相乘', m2d2:'两位数乘两位数'
+};
+/* PURE_END */
+/* =====================================================================
+   第二部分：画面
+   ===================================================================== */
+/* 10 关 = 10 种座驾，每种座驾一个场景。「逃离追赶」里追你的家伙也跟着换。
+   v = 画面上显示的速度范围（按 0～100 的内部速度换算），k = 背景滚动快慢 */
+const STAGES = [
+  { id:'run',    name:'跑步',     emoji:'🏃', scene:'park',      veh:'runner',  v:[6,30],        unit:'km/h', k:1.0,  chaser:'dog',     chName:'小狗',     color:'#4ade80', place:'城市公园' },
+  { id:'bike',   name:'自行车',   emoji:'🚲', scene:'country',   veh:'bike',    v:[8,45],        unit:'km/h', k:1.05, chaser:'goose',    chName:'大鹅',     color:'#facc15', place:'乡间小路' },
+  { id:'car',    name:'汽车',     emoji:'🚗', scene:'coast',     veh:'car',     v:[20,180],      unit:'km/h', k:1.15, chaser:'mtruck',  chName:'大脚怪车', color:'#38bdf8', place:'海滨公路' },
+  { id:'race',   name:'赛车',     emoji:'🏎️', scene:'desert',    veh:'racecar', v:[40,350],      unit:'km/h', k:1.3,  chaser:'rival',    chName:'对手赛车', color:'#fb923c', place:'沙漠公路' },
+  { id:'boat',   name:'快艇',     emoji:'🚤', scene:'sea',       veh:'boat',    v:[10,130],      unit:'km/h', k:1.25, chaser:'shark',   chName:'鲨鱼',     color:'#22d3ee', place:'大海' },
+  { id:'train',  name:'高铁',     emoji:'🚄', scene:'snow',      veh:'train',   v:[60,600],      unit:'km/h', k:1.45, chaser:'yeti',    chName:'雪人',     color:'#e2e8f0', place:'雪山' },
+  { id:'plane',  name:'飞机',     emoji:'✈️', scene:'sky',       veh:'plane',   v:[100,950],     unit:'km/h', k:1.6,  chaser:'ejet',     chName:'捣蛋飞机', color:'#a78bfa', place:'蓝天云海' },
+  { id:'dino',   name:'恐龙',     emoji:'🦖', scene:'jungle',    veh:'dino',    v:[10,80],       unit:'km/h', k:1.2,  chaser:'trex',     chName:'霸王龙',   color:'#84cc16', place:'侏罗纪丛林' },
+  { id:'rocket', name:'火箭',     emoji:'🚀', scene:'nearspace', veh:'rocket',  v:[300,28000],   unit:'km/h', k:1.8,  chaser:'ufo',      chName:'外星飞碟', color:'#f472b6', place:'地球轨道' },
+  { id:'ship',   name:'太空飞船', emoji:'🛸', scene:'space',     veh:'ship',    v:[2000,200000], unit:'km/h', k:2.2,  chaser:'warship',  chName:'敌对飞船', color:'#818cf8', place:'深空' }
+];
+const STAGE_MAP = {};
+STAGES.forEach((s, i) => { s.idx = i; STAGE_MAP[s.id] = s; });
+/* 内部速度 0～100 → 画面上显示的速度文字 */
+function speedText(st, s){
+  const v = st.v[0] + (st.v[1] - st.v[0]) * Math.max(0, Math.min(100, s)) / 100;
+  if (v >= 10000) return (v / 10000).toFixed(1).replace(/\.0$/, '') + ' 万';
+  if (v >= 1000) return String(Math.round(v / 10) * 10);
+  if (v >= 200) return String(Math.round(v / 5) * 5);
+  return String(Math.round(v));
+}
+
+/* ---------- 画图小工具 ---------- */
+const OUT = 'rgba(35,31,70,.92)';           /* 卡通描边色 */
+function rr(c, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath(); c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function cir(c, x, y, r){ c.beginPath(); c.arc(x, y, r, 0, TAU); }
+function ell(c, x, y, rx, ry, rot){ c.beginPath(); c.ellipse(x, y, rx, ry, rot || 0, 0, TAU); }
+function poly(c, pts){ c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); }
+function fs(c, fill, stroke, lw){ if (fill){ c.fillStyle = fill; c.fill(); } if (stroke){ c.strokeStyle = stroke; c.lineWidth = lw || 2; c.stroke(); } }
+function line(c, x1, y1, x2, y2, w, col){ c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+/* 一条会拐弯的胳膊或腿：从 (x0,y0) 出发，a1 是上段和竖直方向的夹角（正数朝前），a2 是下段再拐多少 */
+function limb(c, x0, y0, a1, l1, a2, l2, w, col){
+  const x1 = x0 + Math.sin(a1) * l1, y1 = y0 + Math.cos(a1) * l1, a = a1 + a2;
+  const x2 = x1 + Math.sin(a) * l2, y2 = y1 + Math.cos(a) * l2;
+  c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  return [x2, y2];
+}
+function wheel(c, x, y, r, ang){
+  cir(c, x, y, r); fs(c, '#2b2d42', OUT, 2);
+  cir(c, x, y, r * 0.6); fs(c, '#e5e7eb');
+  for (let i = 0; i < 4; i++){ const a = ang + i * Math.PI / 4; line(c, x - Math.cos(a) * r * 0.55, y - Math.sin(a) * r * 0.55, x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, 1.6, '#9aa3b2'); }
+  cir(c, x, y, r * 0.17); fs(c, '#6b7280');
+}
+/* 小朋友的头（所有座驾通用）：朝右，hat = hair 头发 / helmet 头盔 / cap 鸭舌帽 */
+function kidHead(c, x, y, r, hat, hatCol){
+  cir(c, x, y, r); fs(c, '#ffe0bd', OUT, 2);
+  c.beginPath(); c.arc(x, y, r + 0.6, Math.PI * 1.02, Math.PI * 1.98); c.closePath();
+  fs(c, hat === 'hair' ? '#5b3a29' : hatCol, OUT, 2);
+  if (hat === 'helmet') line(c, x - r * 0.85, y - r * 0.05, x + r * 0.55, y - r * 0.78, 2.2, 'rgba(255,255,255,.6)');
+  if (hat === 'cap'){ rr(c, x + r * 0.15, y - r * 0.62, r * 1.15, r * 0.3, r * 0.15); fs(c, hatCol, OUT, 1.4); }
+  if (hat === 'hair'){ c.beginPath(); c.arc(x + r * 0.2, y - r * 0.62, r * 0.42, Math.PI * 1.1, Math.PI * 1.9); c.closePath(); fs(c, '#7a4f37'); }
+  cir(c, x + r * 0.48, y + r * 0.04, r * 0.16); fs(c, '#2b2140');
+  cir(c, x + r * 0.53, y - r * 0.01, r * 0.06); fs(c, '#fff');
+  cir(c, x + r * 0.1, y + r * 0.5, r * 0.22); fs(c, 'rgba(255,120,140,.42)');
+  c.beginPath(); c.arc(x + r * 0.5, y + r * 0.34, r * 0.34, 0.25, 1.25); c.strokeStyle = '#a14a3c'; c.lineWidth = 1.7; c.lineCap = 'round'; c.stroke();
+}
+function scarf(c, x, y, t){
+  c.beginPath(); c.moveTo(x - 2, y + 3);
+  for (let i = 1; i <= 5; i++){ const u = i / 5; c.lineTo(x - 2 - u * 30, y + 3 + u * 4 + Math.sin(t * 14 - i * 0.9) * 4 * u); }
+  c.strokeStyle = '#fde047'; c.lineWidth = 4.5; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke();
+}
+
+/* ---------- 座驾。坐标原点 = 着地点，朝右，画在约 120×70 的格子里 ---------- */
+const VEH = {
+  runner(c, a){
+    const ph = a.ph, v = Math.min(1, a.sp / 100), lean = 0.12 + v * 0.22;
+    const hipY = -37, shX = Math.sin(lean) * 26, shY = hipY - Math.cos(lean) * 26;
+    limb(c, 0, hipY, Math.sin(ph) * 0.75, 17, -(0.15 + Math.max(0, -Math.sin(ph)) * 1.1), 16, 6, '#2f6fd6');
+    limb(c, shX, shY, -Math.sin(ph) * 0.9, 12, 0.95, 11, 4.5, '#e8a07a');
+    scarf(c, shX - 2, shY + 2, a.t);
+    line(c, 0, hipY, shX, shY, 17, '#ff5a5f');
+    const f = limb(c, 0, hipY, -Math.sin(ph) * 0.75, 17, -(0.15 + Math.max(0, Math.sin(ph)) * 1.1), 16, 6.5, '#3b82f6');
+    rr(c, f[0] - 3.5, f[1] - 3, 11, 6, 3); fs(c, '#1f2937', OUT, 1.2);
+    limb(c, shX, shY, Math.sin(ph) * 0.9, 12, 0.95, 11, 5, '#ffbe98');
+    kidHead(c, shX + Math.sin(lean) * 13, shY - Math.cos(lean) * 13, 11.5, 'hair');
+  },
+  bike(c, a){
+    const pa = a.ph;
+    wheel(c, -22, -11, 11, a.ph); wheel(c, 24, -11, 11, a.ph);
+    const hip = [-11, -35], sh = [hip[0] + 9, hip[1] - 20];
+    c.strokeStyle = '#22c55e'; c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(-22, -11); c.lineTo(-12, -32); c.lineTo(0, -11); c.lineTo(-22, -11);
+    c.moveTo(-12, -32); c.lineTo(14, -30); c.lineTo(0, -11);
+    c.moveTo(14, -30); c.lineTo(24, -11);
+    c.stroke();
+    line(c, 14, -30, 17, -38, 3, '#9ca3af'); line(c, 17, -38, 10, -39, 3.5, '#1f2937');
+    rr(c, -18, -36, 13, 5, 2.5); fs(c, '#1f2937', OUT, 1.2);
+    const ped = a.t * (6 + a.sp * 0.16);
+    limb(c, hip[0], hip[1], 0.55 - Math.sin(ped) * 0.3, 14, -0.25 - Math.abs(Math.sin(ped)) * 0.1, 13, 5, '#2f6fd6');
+    line(c, hip[0], hip[1], sh[0], sh[1], 12, '#a78bfa');
+    limb(c, sh[0], sh[1], 0.95, 11, -0.95, 10, 4, '#e8a07a');
+    limb(c, hip[0], hip[1], 0.55 + Math.sin(ped) * 0.3, 14, -0.25 - Math.abs(Math.sin(ped)) * 0.1, 13, 5.5, '#3b82f6');
+    limb(c, sh[0], sh[1], 0.95 + Math.sin(ped) * 0.1, 11, -0.95, 10, 4.5, '#ffbe98');
+    kidHead(c, sh[0] + 5, sh[1] - 10, 9.5, 'helmet', '#f472b6');
+  },
+  car(c, a){
+    const body = a.col || '#ef4444';
+    c.save(); c.translate(0, Math.sin(a.t * 14) * 0.6 * a.sp / 100);
+    rr(c, -44, -30, 88, 22, 10); fs(c, body, OUT, 2.4);
+    c.beginPath(); c.moveTo(-24, -29); c.quadraticCurveTo(-18, -50, 0, -50); c.quadraticCurveTo(18, -50, 24, -29); c.closePath(); fs(c, body, OUT, 2.4);
+    c.beginPath(); c.moveTo(-19, -31); c.quadraticCurveTo(-15, -45, -2, -45); c.lineTo(-2, -31); c.closePath(); fs(c, '#bae6fd', OUT, 1.6);
+    c.beginPath(); c.moveTo(3, -31); c.lineTo(3, -45); c.quadraticCurveTo(14, -45, 18, -31); c.closePath(); fs(c, '#bae6fd', OUT, 1.6);
+    kidHead(c, 10.5, -38, 6.5, 'cap', '#fde68a');
+    rr(c, 37, -27, 7, 6, 2); fs(c, '#fde68a', OUT, 1.4);
+    rr(c, -44, -27, 5, 6, 2); fs(c, '#fb7185', OUT, 1.4);
+    line(c, 3, -29, 3, -12, 1.4, 'rgba(35,31,70,.45)');
+    rr(c, 5, -26, 6, 2, 1); fs(c, '#fecaca');
+    wheel(c, -24, -9, 9.5, a.ph); wheel(c, 24, -9, 9.5, a.ph);
+    c.restore();
+  },
+  racecar(c, a){
+    const body = a.col || '#f97316';
+    c.beginPath(); c.moveTo(-48, -12); c.lineTo(-46, -26); c.lineTo(-10, -30);
+    c.quadraticCurveTo(20, -44, 40, -22); c.lineTo(50, -16); c.lineTo(50, -8); c.lineTo(-48, -8); c.closePath(); fs(c, body, OUT, 2.4);
+    rr(c, -55, -41, 17, 5, 2); fs(c, '#1f2937', OUT, 1.6); line(c, -47, -36, -44, -26, 3, '#1f2937');
+    if (a.villain){
+      c.beginPath(); c.moveTo(-14, -30); c.quadraticCurveTo(-2, -44, 12, -31); c.closePath(); fs(c, '#1f2937', OUT, 1.6);
+      line(c, -6, -37, -1, -35, 1.6, '#fde047'); line(c, 3, -37, 7, -35, 1.6, '#fde047');
+    } else kidHead(c, -3, -35, 8, 'helmet', '#facc15');
+    line(c, -30, -17, 44, -17, 3, '#fff7ed');
+    cir(c, 16, -23, 7); fs(c, '#fff', OUT, 1.4);
+    c.fillStyle = '#1f2937'; c.font = '900 9px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('8', 16, -22.5);
+    wheel(c, -28, -10, 12, a.ph); wheel(c, 30, -10, 9, a.ph);
+  },
+  boat(c, a){
+    c.save(); c.translate(0, Math.sin(a.t * 6) * 2);
+    c.beginPath(); c.moveTo(-46, -26); c.lineTo(40, -26); c.quadraticCurveTo(54, -26, 60, -14);
+    c.quadraticCurveTo(30, -2, -30, -2); c.quadraticCurveTo(-46, -6, -46, -26); c.closePath(); fs(c, '#f8fafc', OUT, 2.4);
+    c.beginPath(); c.moveTo(-44, -15); c.lineTo(52, -17); c.lineTo(54, -13); c.lineTo(-34, -6); c.closePath(); fs(c, '#0ea5e9');
+    c.beginPath(); c.moveTo(-20, -26); c.lineTo(-14, -44); c.lineTo(14, -44); c.lineTo(22, -26); c.closePath(); fs(c, '#0ea5e9', OUT, 2.2);
+    c.beginPath(); c.moveTo(-12, -42); c.lineTo(10, -42); c.lineTo(16, -30); c.lineTo(-9, -30); c.closePath(); fs(c, '#bae6fd', OUT, 1.5);
+    kidHead(c, 4, -37, 7, 'cap', '#fde68a');
+    line(c, -38, -26, -38, -56, 2.2, '#9ca3af'); poly(c, [[-38, -56], [-21, -51], [-38, -46]]); fs(c, '#ef4444', OUT, 1.2);
+    c.restore();
+  },
+  train(c, a){
+    c.beginPath(); c.moveTo(-160, -14); c.lineTo(-160, -54); c.lineTo(30, -54);
+    c.quadraticCurveTo(62, -54, 74, -22); c.quadraticCurveTo(76, -14, 66, -14); c.closePath(); fs(c, '#f8fafc', OUT, 2.4);
+    c.beginPath(); c.moveTo(-160, -27); c.lineTo(58, -31); c.lineTo(72, -20); c.lineTo(70, -15); c.lineTo(-160, -16); c.closePath(); fs(c, '#2563eb');
+    c.beginPath(); c.moveTo(22, -50); c.quadraticCurveTo(46, -50, 58, -32); c.lineTo(20, -32); c.closePath(); fs(c, '#1e3a8a', OUT, 1.8);
+    kidHead(c, 37, -41.5, 7.5, 'cap', '#fde68a');
+    for (let x = -10; x > -150; x -= 24){ rr(c, x, -48, 14, 12, 4); fs(c, '#93c5fd', OUT, 1.4); }
+    c.fillStyle = 'rgba(96,165,250,.6)'; c.fillRect(-160, -13, 226, 3);
+  },
+  plane(c, a){
+    const body = a.col || '#f8fafc', nose = a.nose || '#ef4444';
+    c.save(); c.translate(0, Math.sin(a.t * 5) * 2);
+    poly(c, [[-50, -40], [-62, -68], [-44, -63], [-34, -42]]); fs(c, nose, OUT, 2.2);
+    ell(c, 0, -34, 52, 14); fs(c, body, OUT, 2.4);
+    c.beginPath(); c.moveTo(30, -46.5); c.quadraticCurveTo(56, -44, 52, -34); c.quadraticCurveTo(56, -24, 30, -21.5); c.closePath(); fs(c, nose, OUT, 2);
+    if (a.villain){
+      line(c, 30, -40, 36, -36, 1.8, '#fde047'); line(c, 40, -40, 46, -36, 1.8, '#fde047');
+    } else {
+      c.beginPath(); c.moveTo(2, -47); c.quadraticCurveTo(14, -57, 25, -46); c.closePath(); fs(c, '#bae6fd', OUT, 1.8);
+      kidHead(c, 13, -45, 6.5, 'helmet', '#facc15');
+      for (let x = -26; x <= -6; x += 10){ cir(c, x, -36, 3); fs(c, '#38bdf8', OUT, 1.2); }
+    }
+    poly(c, [[-6, -30], [-40, -12], [-14, -10], [18, -28]]); fs(c, '#e2e8f0', OUT, 2);
+    c.restore();
+  },
+  dino(c, a){
+    const body = a.col || '#4ade80', dark = a.col2 || '#16a34a', ph = a.ph, tail = Math.sin(a.t * 6);
+    c.beginPath(); c.moveTo(-20, -36); c.quadraticCurveTo(-50, -30 + tail * 6, -72, -44 + tail * 8);
+    c.quadraticCurveTo(-46, -22, -18, -24); c.closePath(); fs(c, body, OUT, 2.4);
+    limb(c, -2, -28, Math.sin(ph) * 0.6 + 0.1, 15, -(0.2 + Math.max(0, -Math.sin(ph)) * 0.6), 13, 9, dark);
+    ell(c, 0, -40, 34, 19, -0.12); fs(c, body, OUT, 2.4);
+    cir(c, -14, -50, 3.5); fs(c, dark); cir(c, 2, -54, 3); fs(c, dark); cir(c, -28, -45, 2.6); fs(c, dark);
+    c.beginPath(); c.moveTo(22, -48); c.quadraticCurveTo(40, -54, 44, -70); c.lineTo(58, -68);
+    c.quadraticCurveTo(72, -64, 70, -54); c.lineTo(48, -50); c.quadraticCurveTo(36, -36, 20, -32); c.closePath(); fs(c, body, OUT, 2.4);
+    if (a.villain){
+      poly(c, [[44, -70], [48, -79], [52, -69]]); fs(c, '#fecaca', OUT, 1.2);
+      line(c, 44, -66, 50, -62, 1.8, '#7f1d1d'); cir(c, 52, -62, 2.6); fs(c, '#fde047', OUT, 1.2); cir(c, 52.8, -62, 1.2); fs(c, '#1f2937');
+      c.beginPath(); c.moveTo(50, -54); c.lineTo(71, -52); c.lineTo(60, -44); c.closePath(); fs(c, '#7f1d1d', OUT, 1.4);
+      for (let i = 0; i < 4; i++) poly(c, [[53 + i * 4, -53.6 + i * 0.5], [54.5 + i * 4, -49.5 + i * 0.5], [56 + i * 4, -53.2 + i * 0.5]]), fs(c, '#fff');
+    } else {
+      cir(c, 50, -62, 2.8); fs(c, '#fff', OUT, 1.2); cir(c, 50.8, -62, 1.3); fs(c, '#1f2937');
+      line(c, 52, -54, 68, -55, 1.6, '#166534');
+      poly(c, [[58, -54.6], [60, -50.4], [62, -54.6]]); fs(c, '#fff');
+    }
+    limb(c, 30, -42, 0.9, 7, -0.8, 5, 4, body);
+    c.beginPath(); c.moveTo(-14, -55); c.quadraticCurveTo(-4, -61, 6, -55); c.lineTo(6, -48); c.lineTo(-14, -50); c.closePath(); fs(c, '#b45309', OUT, 1.5);
+    limb(c, 2, -28, -Math.sin(ph) * 0.6 + 0.1, 15, -(0.2 + Math.max(0, Math.sin(ph)) * 0.6), 13, 9.5, body);
+    if (!a.villain){
+      /* 骑在背上的小朋友 */
+      const sx = -6, sy = -57, shx = sx + 4, shy = sy - 17;
+      limb(c, sx, sy, 0.9, 10, -1.5, 10, 5.5, '#3b82f6');
+      line(c, sx, sy, shx, shy, 11, '#f472b6');
+      limb(c, shx, shy, 1.2, 9, -0.5, 8, 4.5, '#ffbe98');
+      kidHead(c, shx + 4, shy - 10, 9, 'cap', '#fde68a');
+      line(c, shx + 13, shy + 8, 46, -52, 1.5, '#7c2d12');
+    }
+  },
+  rocket(c, a){
+    c.save(); c.translate(0, Math.sin(a.t * 4) * 2 - 10);
+    const fl = 24 + a.sp * 0.5 + Math.sin(a.t * 30) * 5;
+    const g = c.createLinearGradient(-44, 0, -44 - fl, 0);
+    g.addColorStop(0, '#fde68a'); g.addColorStop(0.5, '#fb923c'); g.addColorStop(1, 'rgba(239,68,68,0)');
+    c.beginPath(); c.moveTo(-42, -46); c.quadraticCurveTo(-44 - fl * 0.6, -38, -44 - fl, -38); c.quadraticCurveTo(-44 - fl * 0.6, -30, -42, -30); c.closePath();
+    c.fillStyle = g; c.fill();
+    poly(c, [[-30, -54], [-54, -64], [-44, -22], [-28, -24]]); fs(c, '#ef4444', OUT, 2);
+    c.beginPath(); c.moveTo(-44, -56); c.lineTo(10, -56); c.quadraticCurveTo(46, -52, 58, -38); c.quadraticCurveTo(46, -24, 10, -20); c.lineTo(-44, -20); c.closePath(); fs(c, '#f8fafc', OUT, 2.4);
+    c.beginPath(); c.moveTo(31, -53); c.quadraticCurveTo(46, -50, 58, -38); c.quadraticCurveTo(46, -26, 31, -23); c.closePath(); fs(c, '#ef4444', OUT, 2);
+    line(c, -44, -44, -44, -32, 3, '#fde68a');
+    cir(c, -4, -38, 12.5); fs(c, '#38bdf8', OUT, 2.4);
+    kidHead(c, -5, -37, 8.5, 'helmet', '#facc15');
+    c.restore();
+  },
+  ship(c, a){
+    c.save(); c.translate(0, Math.sin(a.t * 3) * 2 - 8);
+    const g = c.createLinearGradient(-48, 0, -48 - a.sp * 0.6 - 30, 0);
+    g.addColorStop(0, 'rgba(103,232,249,.95)'); g.addColorStop(1, 'rgba(103,232,249,0)');
+    c.beginPath(); c.moveTo(-46, -46); c.lineTo(-48 - a.sp * 0.6 - 30, -37); c.lineTo(-46, -28); c.closePath(); c.fillStyle = g; c.fill();
+    poly(c, [[-20, -26], [-46, -6], [-10, -12], [12, -24]]); fs(c, '#64748b', OUT, 2);
+    c.beginPath(); c.moveTo(-48, -48); c.lineTo(14, -54); c.quadraticCurveTo(56, -48, 66, -37); c.quadraticCurveTo(56, -26, 14, -21); c.lineTo(-48, -27); c.closePath(); fs(c, '#cbd5e1', OUT, 2.4);
+    c.beginPath(); c.arc(4, -51, 15, Math.PI, 0); c.closePath(); fs(c, 'rgba(186,230,253,.9)', OUT, 2);
+    kidHead(c, 6, -50, 9, 'helmet', '#f472b6');
+    for (let x = -36; x <= 28; x += 16) cir(c, x, -37, 2.6), fs(c, (Math.floor(a.t * 4 + x / 8) % 2) ? '#a78bfa' : '#22d3ee');
+    c.restore();
+  }
+};
+
+/* ---------- 追赶者（「逃离追赶」模式） ---------- */
+const CHASE = {
+  dog(c, a){
+    const ph = a.ph;
+    limb(c, -8, -14, Math.sin(ph) * 0.7, 8, -(0.2 + Math.max(0, -Math.sin(ph)) * 0.6), 7, 3.5, '#9a5b2b');
+    limb(c, 8, -14, -Math.sin(ph) * 0.7, 8, -(0.2 + Math.max(0, Math.sin(ph)) * 0.6), 7, 3.5, '#9a5b2b');
+    c.beginPath(); c.moveTo(-15, -26); c.quadraticCurveTo(-26, -34 + Math.sin(a.t * 18) * 3, -30, -42 + Math.sin(a.t * 18) * 3);
+    c.strokeStyle = '#c47a3f'; c.lineWidth = 4; c.lineCap = 'round'; c.stroke();
+    ell(c, 0, -22, 17, 10); fs(c, '#c47a3f', OUT, 2);
+    cir(c, 16, -32, 9); fs(c, '#c47a3f', OUT, 2);
+    ell(c, 23, -29, 5, 3.6); fs(c, '#c47a3f', OUT, 1.6);
+    cir(c, 27, -29, 2.2); fs(c, '#1f2937');
+    poly(c, [[10, -38], [8, -50], [17, -41]]); fs(c, '#8b4513', OUT, 1.4);
+    cir(c, 18, -35, 1.8); fs(c, '#1f2937');
+    limb(c, -8, -14, -Math.sin(ph) * 0.7, 8, -(0.2 + Math.max(0, Math.sin(ph)) * 0.6), 7, 4, '#d68a4b');
+    limb(c, 8, -14, Math.sin(ph) * 0.7, 8, -(0.2 + Math.max(0, -Math.sin(ph)) * 0.6), 7, 4, '#d68a4b');
+  },
+  goose(c, a){
+    const ph = a.ph;
+    limb(c, -4, -10, Math.sin(ph) * 0.8, 7, -(0.2 + Math.max(0, -Math.sin(ph)) * 0.7), 6, 2.4, '#f97316');
+    limb(c, 4, -10, -Math.sin(ph) * 0.8, 7, -(0.2 + Math.max(0, Math.sin(ph)) * 0.7), 6, 2.6, '#f97316');
+    ell(c, 0, -20, 18, 11); fs(c, '#fff', OUT, 2);
+    c.save(); c.translate(-2, -27); c.rotate(Math.sin(a.t * 16) * 0.5); ell(c, -5, -4, 14, 6, -0.3); fs(c, '#e5e7eb', OUT, 1.8); c.restore();
+    c.strokeStyle = '#fff'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(12, -26); c.lineTo(20, -44); c.stroke();
+    cir(c, 21, -47, 5.5); fs(c, '#fff', OUT, 1.8);
+    poly(c, [[25, -49], [35, -46], [25, -44]]); fs(c, '#f97316', OUT, 1.3);
+    cir(c, 22.5, -49, 1.5); fs(c, '#1f2937');
+  },
+  mtruck(c, a){
+    c.beginPath(); c.moveTo(-34, -34); c.lineTo(-30, -54); c.lineTo(-8, -54); c.lineTo(0, -38); c.lineTo(36, -38); c.lineTo(42, -24); c.lineTo(-36, -24); c.closePath(); fs(c, '#7c3aed', OUT, 2.4);
+    c.beginPath(); c.moveTo(-26, -51); c.lineTo(-11, -51); c.lineTo(-6, -40); c.lineTo(-24, -40); c.closePath(); fs(c, '#1f2937', OUT, 1.4);
+    line(c, -20, -47, -16, -45, 1.6, '#fde047'); line(c, -13, -47, -9, -45, 1.6, '#fde047');
+    rr(c, 37, -34, 6, 6, 2); fs(c, '#fde047', OUT, 1.2);
+    wheel(c, -22, -15, 14, a.ph); wheel(c, 26, -15, 14, a.ph);
+  },
+  rival(c, a){ VEH.racecar(c, Object.assign({}, a, { col: '#7c3aed', villain: true })); },
+  ejet(c, a){ VEH.plane(c, Object.assign({}, a, { col: '#4b5563', nose: '#dc2626', villain: true })); },
+  trex(c, a){ VEH.dino(c, Object.assign({}, a, { col: '#c084fc', col2: '#7e22ce', villain: true })); },
+  shark(c, a){
+    c.save(); c.translate(0, Math.sin(a.t * 5) * 2);
+    c.beginPath(); c.moveTo(-34, -2); c.quadraticCurveTo(-10, -24, 14, -20); c.quadraticCurveTo(34, -16, 44, -2); c.closePath(); fs(c, '#64748b', OUT, 2);
+    poly(c, [[-4, -21], [4, -46], [14, -19]]); fs(c, '#64748b', OUT, 2);
+    c.beginPath(); c.moveTo(4, -6); c.quadraticCurveTo(18, -14, 32, -10); c.quadraticCurveTo(22, -2, 8, -1); c.closePath(); fs(c, '#1f2937');
+    for (let i = 0; i < 4; i++){ poly(c, [[8 + i * 5, -9.4 + i * 0.3], [10 + i * 5, -5.4 + i * 0.3], [12 + i * 5, -9 + i * 0.3]]); fs(c, '#fff'); }
+    cir(c, 25, -15, 2.2); fs(c, '#fff', OUT, 1.2); cir(c, 25.6, -15, 1.1); fs(c, '#1f2937');
+    c.restore();
+  },
+  yeti(c, a){
+    rr(c, -26, -6, 56, 5, 2.5); fs(c, '#94a3b8', OUT, 1.6);
+    c.beginPath(); c.arc(30, -3.5, 4.5, -Math.PI / 2, Math.PI / 2); c.strokeStyle = '#94a3b8'; c.lineWidth = 3; c.stroke();
+    ell(c, -2, -28, 16, 18); fs(c, '#f1f5f9', OUT, 2);
+    cir(c, 4, -49, 11.5); fs(c, '#f1f5f9', OUT, 2);
+    poly(c, [[-6, -55], [-8, -64], [-1, -58]]); fs(c, '#38bdf8', OUT, 1.2);
+    poly(c, [[12, -58], [16, -65], [17, -55]]); fs(c, '#38bdf8', OUT, 1.2);
+    ell(c, 6, -45, 5, 3.4); fs(c, '#bae6fd');
+    cir(c, 8.5, -51, 2.2); fs(c, '#1f2937'); cir(c, 1, -51, 2.2); fs(c, '#1f2937');
+    limb(c, 4, -38, 1.3 + Math.sin(a.t * 10) * 0.25, 12, -0.6, 11, 5, '#f1f5f9');
+  },
+  ufo(c, a){
+    c.save(); c.translate(0, -36 + Math.sin(a.t * 4) * 3);
+    ell(c, 0, 0, 30, 10); fs(c, '#9ca3af', OUT, 2);
+    c.beginPath(); c.arc(0, -6, 14, Math.PI, 0); c.closePath(); fs(c, 'rgba(134,239,172,.9)', OUT, 2);
+    cir(c, 2, -9, 5); fs(c, '#4ade80', OUT, 1.4);
+    cir(c, 3.6, -10, 1.3); fs(c, '#1f2937');
+    for (let i = -2; i <= 2; i++) cir(c, i * 11, 3, 2.2), fs(c, (Math.floor(a.t * 6 + i + 10) % 2) ? '#fde047' : '#f472b6');
+    c.restore();
+  },
+  warship(c, a){
+    c.save(); c.translate(0, -32 + Math.sin(a.t * 5) * 2);
+    c.beginPath(); c.moveTo(-40, -6); c.lineTo(-20, -18); c.lineTo(40, -8); c.lineTo(52, 0); c.lineTo(40, 8); c.lineTo(-20, 18); c.lineTo(-40, 6); c.closePath(); fs(c, '#374151', OUT, 2.2);
+    ell(c, 8, -4, 9, 5); fs(c, '#f87171', OUT, 1.4);
+    cir(c, -38, 0, 4); fs(c, '#fb7185');
+    c.restore();
+  }
+};
+
+/* ---------- 怪兽（「打怪兽」模式） ---------- */
+const BOSS_KIND = { add20:'add', add100:'add', add1000:'add', mul:'mul', mul1d:'mul', mul2d:'mul', div9:'sub', divr:'sub', mixed:'mix' };
+const BOSS_NAME = { add:'迷糊加加兽', sub:'迷路减减兽', mul:'乱乘大魔王', mix:'四则大魔王' };
+const BOSS_SIGN = { add:'＋', sub:'－', mul:'×', mix:'？' };
+const BOSS_COL = {
+  add: { body:'#60a5fa', belly:'#dbeafe', horn:'#1e3a8a' },
+  sub: { body:'#fb923c', belly:'#ffedd5', horn:'#7c2d12' },
+  mul: { body:'#a78bfa', belly:'#ede9fe', horn:'#4c1d95' },
+  mix: { body:'#34d399', belly:'#d1fae5', horn:'#064e3b' }
+};
+/* 原点 = 脚底，朝左（对着玩家）。a = { t, hit 被打闪白, atk 扑过来 } */
+function drawBoss(c, kind, a){
+  const B = BOSS_COL[kind], body = a.hit > 0 ? '#ffffff' : B.body, belly = a.hit > 0 ? '#ffffff' : B.belly;
+  c.save();
+  c.translate(a.atk > 0 ? -a.atk * 30 : 0, Math.sin(a.t * 2.2) * 4);
+  ell(c, -28, -5, 15, 8); fs(c, body, OUT, 2.4); ell(c, 28, -5, 15, 8); fs(c, body, OUT, 2.4);
+  c.beginPath(); c.moveTo(-52, -10); c.bezierCurveTo(-66, -74, -38, -108, 0, -108); c.bezierCurveTo(38, -108, 66, -74, 52, -10); c.closePath(); fs(c, body, OUT, 3);
+  ell(c, 4, -34, 27, 20); fs(c, belly);
+  const horns = kind === 'mix' ? 3 : kind === 'sub' ? 2 : 1;
+  for (let i = 0; i < horns; i++){
+    const hx = (i - (horns - 1) / 2) * 26;
+    poly(c, [[hx - 8, -100], [hx + (i % 2 ? 8 : -8), -128 - (i === 1 ? 8 : 0)], [hx + 9, -96]]); fs(c, B.horn, OUT, 2);
+  }
+  const eyes = kind === 'mul' ? 3 : 2;
+  for (let i = 0; i < eyes; i++){
+    const ex = -22 + i * 20 - (eyes === 3 ? 4 : 0), ey = -70 + (i === 1 ? -6 : 0) + (a.atk > 0 ? 3 : 0);
+    cir(c, ex, ey, 9); fs(c, '#fff', OUT, 2);
+    cir(c, ex - 3, ey + 1, 4); fs(c, '#1f2937');
+    cir(c, ex - 4.4, ey - 1, 1.5); fs(c, '#fff');
+  }
+  c.beginPath(); c.moveTo(-30, -52); c.quadraticCurveTo(-4, a.atk > 0 ? -24 : -36, 30, -52); c.closePath(); fs(c, '#7f1d1d', OUT, 2);
+  for (let i = 0; i < 6; i++){ const x0 = -26 + i * 10; poly(c, [[x0, -51 + Math.abs(i - 2.5) * 1.6], [x0 + 4, -44 + Math.abs(i - 2.5) * 1.4], [x0 + 8, -51 + Math.abs(i - 2.5) * 1.6]]); fs(c, '#fff'); }
+  c.font = '900 26px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.lineWidth = 4; c.strokeStyle = OUT; c.strokeText(BOSS_SIGN[kind], 6, -16); c.fillStyle = a.hit > 0 ? '#fff' : B.horn; c.fillText(BOSS_SIGN[kind], 6, -16);
+  limb(c, -44, -56, 2.5 + (a.atk > 0 ? 0.7 : Math.sin(a.t * 3) * 0.2), 18, -0.5, 16, 9, body);
+  limb(c, 44, -56, -2.5 - (a.atk > 0 ? 0.7 : Math.sin(a.t * 3 + 1) * 0.2), 18, 0.5, 16, 9, body);
+  c.restore();
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = (v, m) => ((v % m) + m) % m;
+
+/* ---------- 布景道具。x y = 落地点，s = 大小 ---------- */
+function pTree(c, x, y, s, dark, light){
+  c.fillStyle = '#8b5a2b'; c.fillRect(x - 2.2 * s, y - 22 * s, 4.4 * s, 22 * s);
+  cir(c, x - 8 * s, y - 26 * s, 11 * s); c.fillStyle = dark; c.fill();
+  cir(c, x + 8 * s, y - 27 * s, 11 * s); c.fill();
+  cir(c, x, y - 36 * s, 13 * s); c.fill();
+  cir(c, x - 4 * s, y - 34 * s, 8 * s); c.fillStyle = light; c.fill();
+  cir(c, x + 6 * s, y - 27 * s, 5.5 * s); c.fill();
+}
+function pPine(c, x, y, s, col, snow){
+  c.fillStyle = '#6b4423'; c.fillRect(x - 1.8 * s, y - 8 * s, 3.6 * s, 8 * s);
+  for (let i = 0; i < 3; i++){
+    const bot = y - (10 + i * 9) * s, top = bot - 12 * s, w = (16 - i * 4) * s;
+    poly(c, [[x, top], [x - w, bot], [x + w, bot]]); c.fillStyle = col; c.fill();
+    if (snow){ poly(c, [[x, top], [x - w * 0.5, top + 6 * s], [x + w * 0.5, top + 6 * s]]); c.fillStyle = 'rgba(255,255,255,.92)'; c.fill(); }
+  }
+}
+function pPalm(c, x, y, s){
+  c.strokeStyle = '#a16207'; c.lineWidth = 3.2 * s; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 4 * s, y - 22 * s, x + 12 * s, y - 40 * s); c.stroke();
+  const tx = x + 12 * s, ty = y - 40 * s;
+  c.strokeStyle = '#15803d'; c.lineWidth = 3.6 * s;
+  for (let i = 0; i < 6; i++){
+    const a = -Math.PI * 0.95 + i * Math.PI * 0.38;
+    c.beginPath(); c.moveTo(tx, ty);
+    c.quadraticCurveTo(tx + Math.cos(a) * 14 * s, ty + Math.sin(a) * 14 * s - 4 * s, tx + Math.cos(a) * 22 * s, ty + Math.sin(a) * 22 * s + 6 * s);
+    c.stroke();
+  }
+  cir(c, tx, ty, 2.4 * s); c.fillStyle = '#92400e'; c.fill();
+}
+function pBush(c, x, y, s, col){
+  cir(c, x - 7 * s, y - 4 * s, 6 * s); c.fillStyle = col; c.fill();
+  cir(c, x + 6 * s, y - 5 * s, 7 * s); c.fill();
+  cir(c, x, y - 9 * s, 7 * s); c.fill();
+}
+function pFlower(c, x, y, s, col){
+  line(c, x, y, x, y - 7 * s, 1.4 * s, '#15803d');
+  c.beginPath();
+  for (let i = 0; i < 5; i++){ const a = i * TAU / 5, px = x + Math.cos(a) * 2.6 * s, py = y - 7 * s + Math.sin(a) * 2.6 * s; c.moveTo(px + 1.8 * s, py); c.arc(px, py, 1.8 * s, 0, TAU); }
+  c.fillStyle = col; c.fill();
+  cir(c, x, y - 7 * s, 1.5 * s); c.fillStyle = '#fde68a'; c.fill();
+}
+function pBuilding(c, x, y, w, h, col, win){
+  rr(c, x, y - h, w, h, 2); c.fillStyle = col; c.fill();
+  c.fillStyle = win;
+  for (let yy = y - h + 6; yy < y - 6; yy += 9) for (let xx = x + 4; xx < x + w - 5; xx += 8) c.fillRect(xx, yy, 3.5, 4);
+}
+function pMesa(c, x, y, w, h, col, top){
+  poly(c, [[x - w / 2, y], [x - w / 2 + w * 0.12, y - h], [x + w / 2 - w * 0.1, y - h], [x + w / 2, y]]); c.fillStyle = col; c.fill();
+  rr(c, x - w / 2 + w * 0.12, y - h, w * 0.78, h * 0.16, 2); c.fillStyle = top; c.fill();
+}
+function pMountain(c, x, y, w, h, col, snow){
+  poly(c, [[x - w / 2, y], [x, y - h], [x + w / 2, y]]); c.fillStyle = col; c.fill();
+  poly(c, [[x - w * 0.17, y - h * 0.66], [x, y - h], [x + w * 0.17, y - h * 0.66], [x + w * 0.09, y - h * 0.58], [x - w * 0.01, y - h * 0.68], [x - w * 0.1, y - h * 0.58]]);
+  c.fillStyle = snow; c.fill();
+}
+function pCactus(c, x, y, s, col){
+  rr(c, x - 3 * s, y - 26 * s, 6 * s, 26 * s, 3 * s); fs(c, col, OUT, 1.5);
+  rr(c, x - 12 * s, y - 20 * s, 5 * s, 10 * s, 2.5 * s); fs(c, col, OUT, 1.5);
+  rr(c, x - 12 * s, y - 12 * s, 10 * s, 4 * s, 2 * s); fs(c, col, OUT, 1.5);
+  rr(c, x + 7 * s, y - 24 * s, 5 * s, 12 * s, 2.5 * s); fs(c, col, OUT, 1.5);
+  rr(c, x + 2 * s, y - 15 * s, 8 * s, 4 * s, 2 * s); fs(c, col, OUT, 1.5);
+}
+function pRock(c, x, y, s, col){
+  poly(c, [[x - 9 * s, y], [x - 6 * s, y - 6 * s], [x, y - 8 * s], [x + 7 * s, y - 5 * s], [x + 9 * s, y]]); c.fillStyle = col; c.fill();
+}
+function pFence(c, x, y, n, s, col){
+  for (let i = 0; i < n; i++){
+    const xx = x + i * 8 * s;
+    poly(c, [[xx, y], [xx, y - 12 * s], [xx + 1.6 * s, y - 14 * s], [xx + 3.2 * s, y - 12 * s], [xx + 3.2 * s, y]]); c.fillStyle = col; c.fill();
+  }
+  c.fillStyle = col; c.fillRect(x - 2 * s, y - 10 * s, n * 8 * s + 2 * s, 1.6 * s); c.fillRect(x - 2 * s, y - 5 * s, n * 8 * s + 2 * s, 1.6 * s);
+}
+function pCloud(c, x, y, s, col){
+  cir(c, x, y, 9 * s); c.fillStyle = col; c.fill();
+  cir(c, x - 12 * s, y + 4 * s, 7 * s); c.fill();
+  cir(c, x + 12 * s, y + 3 * s, 8 * s); c.fill();
+  rr(c, x - 19 * s, y + 2 * s, 38 * s, 9 * s, 4.5 * s); c.fill();
+}
+function pLamp(c, x, y, s){ line(c, x, y, x, y - 40 * s, 2.4 * s, '#475569'); cir(c, x, y - 42 * s, 4 * s); fs(c, '#fde68a', OUT, 1.2); }
+function pBench(c, x, y, s){
+  c.fillStyle = '#b45309';
+  c.fillRect(x - 12 * s, y - 10 * s, 24 * s, 3 * s); c.fillRect(x - 12 * s, y - 17 * s, 24 * s, 3 * s);
+  c.fillRect(x - 10 * s, y - 10 * s, 2.5 * s, 10 * s); c.fillRect(x + 8 * s, y - 10 * s, 2.5 * s, 10 * s);
+}
+function pSunflower(c, x, y, s){
+  line(c, x, y, x, y - 26 * s, 2.2 * s, '#15803d');
+  c.beginPath();
+  for (let i = 0; i < 8; i++){ const a = i * TAU / 8, px = x + Math.cos(a) * 3.6 * s, py = y - 26 * s + Math.sin(a) * 3.6 * s; c.moveTo(px + 3.6 * s, py); c.arc(px, py, 3.6 * s, 0, TAU); }
+  c.fillStyle = '#fde047'; c.fill();
+  cir(c, x, y - 26 * s, 3.6 * s); c.fillStyle = '#78350f'; c.fill();
+}
+function pBarn(c, x, y, s){
+  rr(c, x - 20 * s, y - 22 * s, 40 * s, 22 * s, 2); fs(c, '#dc2626', OUT, 1.6);
+  poly(c, [[x - 23 * s, y - 22 * s], [x, y - 38 * s], [x + 23 * s, y - 22 * s]]); fs(c, '#7c2d12', OUT, 1.6);
+  rr(c, x - 6 * s, y - 14 * s, 12 * s, 14 * s, 1.5); c.fillStyle = '#7c2d12'; c.fill();
+  line(c, x - 6 * s, y - 14 * s, x + 6 * s, y, 1.4 * s, '#fecaca'); line(c, x + 6 * s, y - 14 * s, x - 6 * s, y, 1.4 * s, '#fecaca');
+}
+function pIsland(c, x, y, w, h, col){ c.beginPath(); c.ellipse(x, y, w / 2, h, 0, Math.PI, 0); c.closePath(); c.fillStyle = col; c.fill(); }
+function pFern(c, x, y, s, col){
+  c.strokeStyle = col; c.lineWidth = 2.4 * s; c.lineCap = 'round';
+  for (let i = 0; i < 5; i++){
+    const a = -Math.PI * 0.85 + i * Math.PI * 0.175;
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * 10 * s, y + Math.sin(a) * 14 * s, x + Math.cos(a) * 18 * s, y + Math.sin(a) * 22 * s + 6 * s); c.stroke();
+  }
+}
+function pSail(c, x, y, s){
+  poly(c, [[x - 12 * s, y], [x + 12 * s, y], [x + 8 * s, y + 5 * s], [x - 8 * s, y + 5 * s]]); c.fillStyle = '#1f2937'; c.fill();
+  poly(c, [[x, y - 2 * s], [x, y - 26 * s], [x + 12 * s, y - 4 * s]]); fs(c, '#fff', OUT, 1);
+  poly(c, [[x - 1 * s, y - 3 * s], [x - 1 * s, y - 22 * s], [x - 10 * s, y - 4 * s]]); fs(c, '#fde047', OUT, 1);
+}
+function pLighthouse(c, x, y, s){
+  poly(c, [[x - 7 * s, y], [x - 5 * s, y - 40 * s], [x + 5 * s, y - 40 * s], [x + 7 * s, y]]); fs(c, '#f8fafc', OUT, 1.6);
+  c.fillStyle = '#dc2626'; c.fillRect(x - 6.2 * s, y - 32 * s, 12.4 * s, 6 * s); c.fillRect(x - 5.6 * s, y - 18 * s, 11.2 * s, 6 * s);
+  rr(c, x - 6 * s, y - 48 * s, 12 * s, 8 * s, 2); fs(c, '#fde047', OUT, 1.4);
+  poly(c, [[x - 8 * s, y - 48 * s], [x, y - 56 * s], [x + 8 * s, y - 48 * s]]); fs(c, '#dc2626', OUT, 1.4);
+}
+function pWindmill(c, x, y, s){
+  poly(c, [[x - 9 * s, y], [x - 6 * s, y - 40 * s], [x + 6 * s, y - 40 * s], [x + 9 * s, y]]); fs(c, '#f8fafc', OUT, 1.6);
+  c.beginPath(); c.arc(x, y - 40 * s, 7 * s, Math.PI, 0); c.closePath(); fs(c, '#dc2626', OUT, 1.4);
+  rr(c, x - 3 * s, y - 14 * s, 6 * s, 14 * s, 2 * s); c.fillStyle = '#7c2d12'; c.fill();
+}
+function pBlades(c, x, y, s, t){
+  c.save(); c.translate(x, y - 40 * s); c.rotate(t * 0.9);
+  for (let i = 0; i < 4; i++){ c.rotate(Math.PI / 2); rr(c, -2.5 * s, -30 * s, 5 * s, 29 * s, 2 * s); fs(c, '#f8fafc', OUT, 1.2); }
+  cir(c, 0, 0, 2.6 * s); c.fillStyle = '#1f2937'; c.fill();
+  c.restore();
+}
+function pPlanet(c, x, y, r){
+  c.save(); c.translate(x, y); c.rotate(-0.35); ell(c, 0, 0, r * 1.9, r * 0.5);
+  c.strokeStyle = 'rgba(253,230,138,.75)'; c.lineWidth = r * 0.22; c.stroke(); c.restore();
+  cir(c, x, y, r); c.fillStyle = '#f59e0b'; c.fill();
+  c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip(); c.fillStyle = '#fbbf24';
+  ell(c, x, y - r * 0.25, r * 1.05, r * 0.22); c.fill(); ell(c, x, y + r * 0.4, r * 1.05, r * 0.18); c.fill(); c.restore();
+  c.save(); c.translate(x, y); c.rotate(-0.35); c.beginPath(); c.ellipse(0, 0, r * 1.9, r * 0.5, 0, 0, Math.PI);
+  c.strokeStyle = 'rgba(253,230,138,.75)'; c.lineWidth = r * 0.22; c.stroke(); c.restore();
+}
+function pDolphin(c, x, y, s){
+  c.save(); c.translate(x, y); c.rotate(-0.5); c.fillStyle = '#94a3b8';
+  ell(c, 0, 0, 13 * s, 5 * s); c.fill(); poly(c, [[-12 * s, 0], [-20 * s, -7 * s], [-19 * s, 5 * s]]); c.fill();
+  poly(c, [[-2 * s, -4 * s], [2 * s, -10 * s], [5 * s, -4 * s]]); c.fill();
+  c.restore();
+}
+function pSatellite(c, x, y, s, t){
+  c.save(); c.translate(x, y); c.rotate(Math.sin(t * 0.5) * 0.2);
+  c.fillStyle = '#1e3a8a'; c.fillRect(-22 * s, -5 * s, 14 * s, 10 * s); c.fillRect(8 * s, -5 * s, 14 * s, 10 * s);
+  c.fillStyle = '#cbd5e1'; c.fillRect(-7 * s, -6 * s, 14 * s, 12 * s);
+  c.strokeStyle = OUT; c.lineWidth = 1.5; c.strokeRect(-7 * s, -6 * s, 14 * s, 12 * s);
+  line(c, 0, -6 * s, 0, -13 * s, 1.5 * s, '#cbd5e1');
+  c.restore();
+}
+function drawBird(c, x, y, s, t, col){
+  const f = Math.sin(t * 10 + x * 0.01) * 3 * s;
+  c.strokeStyle = col; c.lineWidth = 1.6 * s; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x - 6 * s, y - f); c.quadraticCurveTo(x - 2 * s, y + 2 * s, x, y); c.quadraticCurveTo(x + 2 * s, y + 2 * s, x + 6 * s, y - f); c.stroke();
+}
+/* 起伏的山丘：用整周期 的正弦，所以长条首尾能无缝接上 */
+function hillBand(c, TW, top, amp, col, seed, bottom){
+  const r = rngFrom(seed), n = 1 + Math.floor(r() * 3), ph = r() * TAU, n2 = 3 + Math.floor(r() * 3), amp2 = amp * (0.2 + r() * 0.25);
+  c.beginPath(); c.moveTo(0, bottom);
+  for (let x = 0; x <= TW; x += 5){ const u = x / TW * TAU; c.lineTo(x, top - Math.abs(Math.sin(u * n + ph)) * amp - Math.sin(u * n2) * amp2); }
+  c.lineTo(TW, bottom); c.closePath(); c.fillStyle = col; c.fill();
+}
+function dash(c, W, y, off, len, gap, w, col){
+  c.fillStyle = col;
+  const p = len + gap;
+  for (let x = -(off % p) - p; x < W + p; x += p) c.fillRect(x, y, len, w);
+}
+
+/* ---------- 10 个场景 ----------
+   sky 天空渐变；sun 太阳；far 远景长条；mid 中景长条；dyn 会动的东西；
+   ground 脚下这条路怎么画；amb 空中飘什么。gy = 地平线在画面高度的哪个位置 */
+const SCENES = {
+  park: {
+    sky: ['#4fb3f6', '#aee3ff', '#fdf5c8'], sun: { x: 0.84, y: 0.2, r: 13, c: '#fff6b7' }, ground: 'track', gy: 0.8,
+    grass: '#58c46d', path: '#e3a567', amb: 'leaves',
+    far(c, TW, H, gy, k, rnd){
+      for (let n = 0; n < 7; n++) pCloud(c, 30 + rnd() * (TW - 60), 14 + rnd() * H * 0.22, (0.8 + rnd() * 0.9) * k, 'rgba(255,255,255,.92)');
+      let x = 10, n = 0;
+      while (x < TW - 50){
+        const w = (18 + rnd() * 26) * k, h = (26 + rnd() * 46) * k;
+        pBuilding(c, x, gy - 12 * k, w, h, n++ % 2 ? '#a9cdea' : '#bcd8ef', 'rgba(255,255,255,.55)');
+        x += w + (5 + rnd() * 12) * k;
+      }
+    },
+    mid(c, TW, H, gy, k, rnd){
+      let x = 20;
+      while (x < TW - 30){
+        const t = rnd();
+        if (t < 0.5) pTree(c, x, gy + 2, (0.8 + rnd() * 0.6) * k, '#3fa34d', '#5fc46d');
+        else if (t < 0.7) pBush(c, x, gy + 3, (0.8 + rnd() * 0.5) * k, '#4cae5c');
+        else if (t < 0.85) pLamp(c, x, gy + 2, k);
+        else pBench(c, x, gy + 2, (0.8 + rnd() * 0.3) * k);
+        if (rnd() < 0.6) pFlower(c, x + 14 + rnd() * 10, gy + 6, k, rnd() < 0.5 ? '#f472b6' : '#fb923c');
+        x += (34 + rnd() * 34) * k;
+      }
+    }
+  },
+  country: {
+    sky: ['#5cc4ff', '#c9ecff', '#fff6c9'], sun: { x: 0.12, y: 0.17, r: 12, c: '#fff6b7' }, ground: 'dirt', gy: 0.8,
+    grass: '#6cc46a', path: '#dcab6b', amb: 'petals',
+    far(c, TW, H, gy, k, rnd){
+      for (let n = 0; n < 6; n++) pCloud(c, 30 + rnd() * (TW - 60), 14 + rnd() * H * 0.2, (0.8 + rnd() * 1) * k, 'rgba(255,255,255,.95)');
+      hillBand(c, TW, gy - 30 * k, 34 * k, '#b9e38b', 11, H);
+      hillBand(c, TW, gy - 16 * k, 26 * k, '#8fd46a', 23, H);
+    },
+    dyn: [{ f: 0.45, wx: 0.62, draw(c, x, gy, k, t){ pWindmill(c, x, gy, k); pBlades(c, x, gy, k, t); } }],
+    mid(c, TW, H, gy, k, rnd){
+      pBarn(c, TW * 0.28, gy + 2, k * 1.15);
+      let x = 10;
+      while (x < TW - 20){
+        const t = rnd();
+        if (t < 0.3) pTree(c, x, gy + 2, (0.7 + rnd() * 0.5) * k, '#3f9d4a', '#66c06c');
+        else if (t < 0.62){ for (let j = 0; j < 3; j++) pSunflower(c, x + j * 9 * k, gy + 3, (0.8 + rnd() * 0.4) * k); x += 18 * k; }
+        else if (t < 0.8) pFence(c, x, gy + 2, 5, k, '#fff7ed');
+        else pBush(c, x, gy + 3, k, '#5aae52');
+        x += (30 + rnd() * 30) * k;
+      }
+    }
+  },
+  coast: {
+    sky: ['#2f7de1', '#7cc9fb', '#fde4b8', '#ffc2a1'], sun: { x: 0.78, y: 0.5, r: 17, c: '#ffd27a', glow: 'rgba(255,200,140,.55)' },
+    ground: 'road', gy: 0.78, road: '#556074', amb: 'gulls',
+    far(c, TW, H, gy, k, rnd){
+      const hz = H * 0.52;
+      const g = c.createLinearGradient(0, hz, 0, gy); g.addColorStop(0, '#7dd3fc'); g.addColorStop(1, '#0ea5e9');
+      c.fillStyle = g; c.fillRect(0, hz, TW, gy - hz);
+      c.fillStyle = 'rgba(253,230,138,.5)';
+      for (let i = 0; i < 16; i++) c.fillRect(TW * 0.78 + (rnd() - 0.5) * 70 * k, hz + 4 + i * 5 * k, (20 + rnd() * 40) * k, 2);
+      pIsland(c, TW * 0.22, hz + 1, 80 * k, 10 * k, '#7dd3a8'); pPalm(c, TW * 0.22 + 6 * k, hz, 0.45 * k);
+      pIsland(c, TW * 0.5, hz + 1, 60 * k, 14 * k, '#f3d9a4'); pLighthouse(c, TW * 0.5, hz + 2, 0.9 * k);
+      pSail(c, TW * 0.36, hz, 0.8 * k);
+    },
+    mid(c, TW, H, gy, k, rnd){
+      let x = 30;
+      while (x < TW - 30){
+        if (rnd() < 0.6) pPalm(c, x, gy + 2, (0.8 + rnd() * 0.6) * k);
+        else pBush(c, x, gy + 3, (0.7 + rnd() * 0.4) * k, '#5cb86f');
+        x += (50 + rnd() * 40) * k;
+      }
+      /* 公路的护栏 */
+      c.fillStyle = '#e5e7eb';
+      for (let px = 6; px < TW; px += 22 * k) c.fillRect(px, gy - 13 * k, 3 * k, 15 * k);
+      c.fillRect(0, gy - 12 * k, TW, 2.5 * k); c.fillRect(0, gy - 6 * k, TW, 2.5 * k);
+    }
+  },
+  desert: {
+    sky: ['#f08a2b', '#fbbf5a', '#fde9b8'], sun: { x: 0.22, y: 0.22, r: 15, c: '#fff3c4' }, ground: 'road', gy: 0.78,
+    road: '#5a4a48', sand: '#f6c453', amb: 'dust',
+    far(c, TW, H, gy, k, rnd){
+      hillBand(c, TW, gy - 40 * k, 20 * k, '#fcd38a', 5, H);
+      let x = 20;
+      while (x < TW - 60){
+        pMesa(c, x, gy - 14 * k, (60 + rnd() * 70) * k, (40 + rnd() * 40) * k, rnd() < 0.5 ? '#d97706' : '#c2660c', '#f59e0b');
+        x += (110 + rnd() * 90) * k;
+      }
+    },
+    mid(c, TW, H, gy, k, rnd){
+      let x = 15;
+      while (x < TW - 20){
+        const t = rnd();
+        if (t < 0.45) pCactus(c, x, gy + 2, (0.8 + rnd() * 0.6) * k, '#4ade80');
+        else if (t < 0.75) pRock(c, x, gy + 2, (0.8 + rnd() * 0.6) * k, '#b45309');
+        else pBush(c, x, gy + 3, (0.5 + rnd() * 0.4) * k, '#a8a47a');
+        x += (36 + rnd() * 40) * k;
+      }
+    }
+  },
+  sea: {
+    sky: ['#2fb6f5', '#a5e3fd'], sun: { x: 0.86, y: 0.16, r: 13, c: '#fff6b7' }, ground: 'water', gy: 0.74, amb: 'gulls',
+    far(c, TW, H, gy, k, rnd){
+      for (let n = 0; n < 5; n++) pCloud(c, 30 + rnd() * (TW - 60), 14 + rnd() * H * 0.14, (0.7 + rnd() * 0.7) * k, 'rgba(255,255,255,.95)');
+      const hz = H * 0.46;
+      pIsland(c, TW * 0.2, hz + 1, 70 * k, 10 * k, '#86c98a'); pPalm(c, TW * 0.2 + 10 * k, hz, 0.45 * k);
+      pIsland(c, TW * 0.72, hz + 1, 120 * k, 18 * k, '#5fb87a'); pPalm(c, TW * 0.7, hz, 0.7 * k); pPalm(c, TW * 0.75, hz, 0.55 * k);
+      pSail(c, TW * 0.48, hz, 0.8 * k);
+    },
+    mid(){},
+    dyn: [{ f: 0.45, wx: 0.34, draw(c, x, gy, k, t){            /* 海豚：每 4 秒跳一次 */
+      const ph = (t % 4) / 4;
+      if (ph < 0.5) pDolphin(c, x + (ph - 0.25) * 90 * k, gy - 44 * k - Math.sin(ph * 4) * 46 * k, k);
+    } }]
+  },
+  snow: {
+    sky: ['#9fb3f0', '#d9e4fb', '#fdeef4'], sun: { x: 0.76, y: 0.2, r: 11, c: '#fff7d6' }, ground: 'rail', gy: 0.78, amb: 'snow',
+    far(c, TW, H, gy, k, rnd){
+      let x = -20;
+      while (x < TW + 40){
+        const w = (150 + rnd() * 90) * k, h = (70 + rnd() * 60) * k;
+        pMountain(c, x, gy - 10 * k, w, h, '#c7d5ea', '#ffffff');
+        x += w * 0.62;
+      }
+    },
+    mid(c, TW, H, gy, k, rnd){
+      let x = 10;
+      while (x < TW - 20){ pPine(c, x, gy + 3, (0.8 + rnd() * 0.8) * k, '#2f7d5b', true); x += (26 + rnd() * 30) * k; }
+    }
+  },
+  sky: {
+    sky: ['#2563eb', '#5ba1f7', '#bfe0ff'], sun: { x: 0.9, y: 0.13, r: 12, c: '#fff6b7' }, ground: 'clouds', gy: 0.7, amb: 'gulls',
+    far(c, TW, H, gy, k, rnd){
+      c.save(); c.globalAlpha = 0.32; c.lineWidth = 13 * k;
+      ['#ef4444', '#f97316', '#fbbf24', '#22c55e', '#3b82f6', '#8b5cf6'].forEach((col, i) => {
+        c.strokeStyle = col; c.beginPath(); c.arc(TW * 0.3, gy + 30 * k, (150 - i * 9) * k, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
+      });
+      c.restore();
+      for (let n = 0; n < 6; n++) pCloud(c, 30 + rnd() * (TW - 60), 20 + rnd() * H * 0.4, (1 + rnd() * 1.2) * k, 'rgba(255,255,255,.65)');
+    },
+    mid(c, TW, H, gy, k, rnd){
+      let x = 20;
+      while (x < TW - 40){ pCloud(c, x, gy - (16 + rnd() * 30) * k, (1.2 + rnd() * 1.4) * k, 'rgba(255,255,255,.96)'); x += (120 + rnd() * 100) * k; }
+    }
+  },
+  jungle: {
+    sky: ['#e0562b', '#f79a3e', '#fde68a'], sun: { x: 0.3, y: 0.3, r: 15, c: '#fff0a8', glow: 'rgba(255,170,90,.5)' },
+    ground: 'dirt', gy: 0.8, grass: '#4f7f2c', path: '#a0602f', amb: 'embers',
+    far(c, TW, H, gy, k, rnd){
+      const vx = TW * 0.7, vy = gy - 12 * k;
+      poly(c, [[vx - 170 * k, vy], [vx - 26 * k, vy - 150 * k], [vx + 26 * k, vy - 150 * k], [vx + 170 * k, vy]]); c.fillStyle = '#7c4a2d'; c.fill();
+      poly(c, [[vx - 26 * k, vy - 150 * k], [vx + 26 * k, vy - 150 * k], [vx + 12 * k, vy - 122 * k], [vx + 4 * k, vy - 132 * k], [vx - 10 * k, vy - 118 * k]]); c.fillStyle = '#f97316'; c.fill();
+      c.fillStyle = '#fde047'; c.fillRect(vx - 26 * k, vy - 153 * k, 52 * k, 5 * k);
+      hillBand(c, TW, gy - 16 * k, 22 * k, '#5b8c3a', 31, H);
+      hillBand(c, TW, gy - 8 * k, 16 * k, '#3f6b2a', 47, H);
+    },
+    dyn: [{ f: 0.17, wx: 0.7, draw(c, x, gy, k, t){             /* 火山口的烟和火光 */
+      const top = gy - 162 * k;
+      for (let i = 0; i < 4; i++){
+        const u = (t * 0.22 + i * 0.25) % 1;
+        cir(c, x + Math.sin(t * 0.8 + i) * 8 * k + u * 18 * k, top - u * 54 * k, (7 + u * 12) * k);
+        c.fillStyle = 'rgba(90,70,70,' + (0.45 * (1 - u)).toFixed(2) + ')'; c.fill();
+      }
+      const g = c.createRadialGradient(x, top, 2, x, top, 46 * k);
+      g.addColorStop(0, 'rgba(255,170,60,' + (0.5 + Math.sin(t * 5) * 0.15).toFixed(2) + ')'); g.addColorStop(1, 'rgba(255,170,60,0)');
+      c.fillStyle = g; c.fillRect(x - 50 * k, top - 50 * k, 100 * k, 100 * k);
+    } }],
+    mid(c, TW, H, gy, k, rnd){
+      let x = 10;
+      while (x < TW - 20){
+        const t = rnd();
+        if (t < 0.6) pFern(c, x, gy + 3, (0.9 + rnd() * 0.9) * k, t < 0.3 ? '#2f6f3f' : '#3d8a4b');
+        else if (t < 0.8) pPine(c, x, gy + 3, (0.9 + rnd() * 0.6) * k, '#2f6f3f', false);
+        else pRock(c, x, gy + 2, (0.8 + rnd() * 0.6) * k, '#6b4a33');
+        x += (28 + rnd() * 26) * k;
+      }
+    }
+  },
+  nearspace: {
+    sky: ['#070f2c', '#132a63', '#1d4ed8', '#38bdf8'], ground: 'earth', gy: 0.8, amb: 'twinkle',
+    far(c, TW, H, gy, k, rnd){
+      for (let n = 0; n < 90; n++){
+        c.globalAlpha = 0.4 + rnd() * 0.6; c.fillStyle = rnd() < 0.2 ? '#fde68a' : '#fff';
+        c.beginPath(); c.arc(rnd() * TW, rnd() * H * 0.72, (0.4 + rnd() * 1.1) * k, 0, TAU); c.fill();
+      }
+      c.globalAlpha = 1;
+    },
+    mid(){},
+    dyn: [{ f: 0.3, wx: 0.5, draw(c, x, gy, k, t){ pSatellite(c, x, gy - 190 * k + Math.sin(t * 0.6) * 6 * k, k, t); } }]
+  },
+  space: {
+    sky: ['#06081c', '#12103a', '#1e1b4b'], ground: 'none', gy: 0.78, amb: 'streak',
+    far(c, TW, H, gy, k, rnd){
+      [['rgba(167,139,250,.38)', 0.2, 0.3, 130], ['rgba(244,114,182,.3)', 0.62, 0.22, 160], ['rgba(45,212,191,.24)', 0.86, 0.5, 120]].forEach(b => {
+        const g = c.createRadialGradient(TW * b[1], H * b[2], 0, TW * b[1], H * b[2], b[3] * k);
+        g.addColorStop(0, b[0]); g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = g; c.fillRect(0, 0, TW, H);
+      });
+      for (let n = 0; n < 130; n++){
+        c.globalAlpha = 0.4 + rnd() * 0.6; c.fillStyle = rnd() < 0.15 ? '#fbcfe8' : (rnd() < 0.3 ? '#bae6fd' : '#fff');
+        c.beginPath(); c.arc(rnd() * TW, rnd() * H, (0.4 + rnd() * 1.2) * k, 0, TAU); c.fill();
+      }
+      c.globalAlpha = 1;
+      pPlanet(c, TW * 0.42, H * 0.3, 24 * k);
+      cir(c, TW * 0.82, H * 0.14, 8 * k); c.fillStyle = '#cbd5e1'; c.fill();
+    },
+    mid(){}
+  }
+};
+
+/* ---------- 画面状态 ---------- */
+const V = { W: 0, H: 0, k: 1, gy: 0, vy: 0, scene: '', tiles: null, TW: 480, off: 0, parts: [], amb: [], texts: [], ambType: '' };
+
+function buildTiles(id, W, H, k){
+  const sc = SCENES[id], dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const TW = Math.max(Math.ceil(W * 1.3), 480), gy = Math.round(H * sc.gy);
+  V.TW = TW;
+  const make = name => {
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil(TW * dpr); cv.height = Math.ceil(H * dpr);
+    const c = cv.getContext('2d'); c.scale(dpr, dpr);
+    sc[name](c, TW, H, gy, k, rngFrom(hashSeed(id + name)));
+    return { cv };
+  };
+  return { far: make('far'), mid: make('mid') };
+}
+function drawTile(ctx, tile, f){
+  const TW = V.TW, W = V.W;
+  let x = -wrap(V.off * f, TW);
+  ctx.drawImage(tile.cv, x, 0, TW, V.H);
+  for (x += TW; x < W; x += TW) ctx.drawImage(tile.cv, x, 0, TW, V.H);
+}
+function drawGround(ctx, sc, W, H, gy, off, k){
+  const type = sc.ground, g = H - gy;
+  if (type === 'track' || type === 'dirt'){
+    ctx.fillStyle = sc.grass; ctx.fillRect(0, gy, W, 10 * k);
+    ctx.fillStyle = sc.path; ctx.fillRect(0, gy + 10 * k, W, g - 10 * k + 1);
+    ctx.fillStyle = 'rgba(0,0,0,.10)'; ctx.fillRect(0, gy + 10 * k, W, 3 * k);
+    if (type === 'track'){
+      ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(0, gy + 1.5, W, 2);
+      dash(ctx, W, Math.min(H - 12 * k, gy + 40 * k), off, 46 * k, 26 * k, 2, 'rgba(255,255,255,.55)');
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,.22)';
+      for (let x = -(off % (37 * k)) - 37 * k; x < W; x += 37 * k){
+        ctx.beginPath(); ctx.ellipse(x + 10 * k, gy + (24 + (Math.floor(x / (37 * k)) % 3 + 3) % 3 * 9) * k, 3 * k, 1.6 * k, 0, 0, TAU); ctx.fill();
+      }
+    }
+  } else if (type === 'road'){
+    if (sc.sand){ ctx.fillStyle = sc.sand; ctx.fillRect(0, gy - 8 * k, W, 8 * k); }
+    ctx.fillStyle = sc.road; ctx.fillRect(0, gy, W, g);
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(0, gy + 22 * k, W, 1);
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(0, gy + 1.5, W, 2);
+    dash(ctx, W, gy + g * 0.5, off, 64 * k, 34 * k, 3 * k, '#fde68a');
+  } else if (type === 'rail'){
+    ctx.fillStyle = '#eaf2fb'; ctx.fillRect(0, gy, W, g);
+    ctx.fillStyle = '#b3c0d4';
+    for (let x = -(off % (150 * k)) - 150 * k; x < W + 150 * k; x += 150 * k) ctx.fillRect(x + 60 * k, gy + 6 * k, 24 * k, g);
+    ctx.fillStyle = '#c3cfe0'; ctx.fillRect(0, gy, W, 9 * k);
+    ctx.fillStyle = '#eef3fa'; ctx.fillRect(0, gy, W, 2.5 * k);
+    ctx.fillStyle = '#64748b'; ctx.fillRect(0, gy + 2.5 * k, W, 1.5);
+  } else if (type === 'water'){
+    const hz = H * 0.46;
+    const grd = ctx.createLinearGradient(0, hz, 0, H); grd.addColorStop(0, '#3dd6f7'); grd.addColorStop(1, '#0369a1');
+    ctx.fillStyle = grd; ctx.fillRect(0, hz, W, H - hz);
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(0, hz, W, 1.5);
+    dash(ctx, W, gy - 1, off, 58 * k, 30 * k, 2.5, 'rgba(255,255,255,.8)');
+    for (let row = 0; row < 3; row++){
+      const y = gy + (14 + row * 16) * k;
+      if (y > H - 3) break;
+      dash(ctx, W, y, off * (0.7 + row * 0.15) + row * 310, (70 + row * 18) * k, 40 * k, 2, 'rgba(255,255,255,' + (0.38 - row * 0.08) + ')');
+    }
+  } else if (type === 'clouds'){
+    const base = gy + 8 * k;
+    ctx.fillStyle = 'rgba(224,242,254,.95)';
+    for (let x = -(wrap(off * 0.6, 110 * k)) - 110 * k; x < W + 110 * k; x += 110 * k){ cir(ctx, x + 30 * k, base + 30 * k, 28 * k); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,.97)'; ctx.fillRect(0, base, W, H - base);
+    for (let x = -(wrap(off, 80 * k)) - 80 * k; x < W + 80 * k; x += 80 * k){ cir(ctx, x, base, 22 * k); ctx.fill(); cir(ctx, x + 40 * k, base + 4 * k, 18 * k); ctx.fill(); }
+  } else if (type === 'earth'){
+    const R = W * 2.4, cx = W / 2, cy = gy + R;
+    ctx.save();
+    cir(ctx, cx, cy, R); ctx.clip();
+    const grd = ctx.createLinearGradient(0, gy, 0, H); grd.addColorStop(0, '#4f93ff'); grd.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = grd; ctx.fillRect(0, gy - 2, W, H - gy + 2);
+    ctx.fillStyle = '#4ade80';
+    for (let i = 0; i < 6; i++){
+      const wx = wrap(i * 250 * k - off * 0.6, 1500 * k) - 250 * k;
+      ell(ctx, wx, gy + 20 * k + (i % 3) * 13 * k, (44 + (i % 3) * 18) * k, (13 + (i % 2) * 6) * k, 0.2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.78)';
+    for (let i = 0; i < 8; i++){
+      const wx = wrap(i * 190 * k - off * 0.9 + 90, 1520 * k) - 250 * k;
+      ell(ctx, wx, gy + 12 * k + (i % 4) * 13 * k, (30 + (i % 3) * 14) * k, 4.5 * k, 0.1); ctx.fill();
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(125,211,252,.9)'; ctx.lineWidth = 3 * k; cir(ctx, cx, cy, R + 1); ctx.stroke();
+    ctx.strokeStyle = 'rgba(186,230,253,.3)'; ctx.lineWidth = 12 * k; cir(ctx, cx, cy, R + 8 * k); ctx.stroke();
+  }
+}
+
+/* ---------- 空中飘的小东西 ---------- */
+const AMB_RATE = { leaves: 0.7, petals: 0.9, dust: 2.2, snow: 5, embers: 1.6, gulls: 0.22, streak: 0, twinkle: 0 };
+function newAmb(type, k, W, H, gy, sp){
+  const r = Math.random;
+  if (type === 'leaves') return { shape: 'leaf', x: W + 10, y: r() * H * 0.5, vx: -(50 + r() * 40 + sp * 1.2) * k, vy: (18 + r() * 22) * k, r: (2.6 + r() * 1.6) * k, c: r() < 0.5 ? '#86efac' : '#fde68a', sw: r() * 6 };
+  if (type === 'petals') return { shape: 'leaf', x: W + 10, y: r() * H * 0.5, vx: -(50 + r() * 40 + sp * 1.2) * k, vy: (18 + r() * 22) * k, r: (2.4 + r() * 1.4) * k, c: r() < 0.5 ? '#fbcfe8' : '#fff', sw: r() * 6 };
+  if (type === 'dust') return { shape: 'dot', x: W + 6, y: gy - r() * 34 * k, vx: -(200 + sp * 4) * k, vy: (r() - 0.5) * 16 * k, r: (1.2 + r() * 1.4) * k, c: 'rgba(255,244,214,.65)' };
+  if (type === 'snow') return { shape: 'dot', x: r() * (W + 60) - 30, y: -8, vx: -(20 + sp * 1.4) * k, vy: (34 + r() * 36) * k, r: (1.5 + r() * 1.8) * k, c: 'rgba(255,255,255,.92)', sw: r() * 6 };
+  if (type === 'embers') return { shape: 'glow', x: r() * W, y: H + 6, vx: -(10 + sp * 1.5) * k, vy: -(34 + r() * 40) * k, r: (1.4 + r() * 1.4) * k, c: 'rgba(255,170,60,.9)', sw: r() * 6 };
+  if (type === 'gulls') return { shape: 'bird', x: W + 12, y: 10 + r() * H * 0.28, vx: -(55 + sp * 2) * k, vy: (r() - 0.5) * 8 * k, r: k, c: 'rgba(255,255,255,.95)' };
+  if (type === 'streak') return { shape: 'streak', x: W + 10, y: r() * H, vx: -(260 + sp * 12) * k, vy: 0, r: (14 + sp * 0.6) * k, c: 'rgba(255,255,255,.7)' };
+  return null;
+}
+function updateAmbient(type, dt, k, gy, sp, t){
+  if (V.ambType !== type){ V.amb = []; V.ambType = type; }
+  const A = V.amb, rate = AMB_RATE[type] || 0;
+  if (type === 'streak'){
+    while (A.length < Math.floor(sp / 5)) A.push(newAmb(type, k, V.W, V.H, gy, sp));
+  } else if (A.length < 90 && Math.random() < rate * dt * 3) A.push(newAmb(type, k, V.W, V.H, gy, sp));
+  for (let i = A.length - 1; i >= 0; i--){
+    const p = A[i];
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.sw) p.x += Math.sin(t * 3 + p.sw) * 10 * k * dt;
+    if (p.x < -30 || p.y > V.H + 24 || p.y < -30) A.splice(i, 1);
+  }
+}
+function drawAmbient(ctx, type, t){
+  for (const p of V.amb){
+    if (p.shape === 'bird') drawBird(ctx, p.x, p.y, p.r, t, p.c);
+    else if (p.shape === 'streak'){ ctx.strokeStyle = p.c; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.r, p.y); ctx.stroke(); }
+    else if (p.shape === 'leaf'){ ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(t * 4 + p.sw); ell(ctx, 0, 0, p.r, p.r * 0.45); ctx.fillStyle = p.c; ctx.fill(); ctx.restore(); }
+    else if (p.shape === 'glow'){
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3);
+      g.addColorStop(0, p.c); g.addColorStop(1, 'rgba(255,170,60,0)');
+      ctx.fillStyle = g; ctx.fillRect(p.x - p.r * 3, p.y - p.r * 3, p.r * 6, p.r * 6);
+    } else { cir(ctx, p.x, p.y, p.r); ctx.fillStyle = p.c; ctx.fill(); }
+  }
+  if (type === 'twinkle'){                                    /* 地球轨道：星星一闪一闪 */
+    for (let i = 0; i < 14; i++){
+      const a = 0.5 + Math.sin(t * 3 + i * 1.7) * 0.5, px = (i * 97.3) % V.W, py = (i * 53.7) % (V.H * 0.6);
+      star4(ctx, px, py, (1.6 + a * 2.2) * V.k, 'rgba(255,255,255,' + a.toFixed(2) + ')');
+    }
+  }
+}
+function star4(ctx, x, y, r, col){
+  ctx.fillStyle = col || '#fff';
+  ctx.beginPath(); ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill();
+}
+
+/* ---------- 粒子（答对的星星、连击的火、答错的烟、水花、打中怪兽的火花） ---------- */
+const BURST = {
+  ok:     { cols: ['#4ade80', '#fde047', '#ffffff'], n: 16 },
+  fire:   { cols: ['#fb923c', '#f87171', '#fde047'], n: 9 },
+  rocket: { cols: ['#22d3ee', '#a78bfa', '#ffffff'], n: 13 },
+  bad:    { cols: ['#94a3b8', '#cbd5e1', '#64748b'], n: 12 },
+  hit:    { cols: ['#fde047', '#ffffff', '#fb923c'], n: 22 },
+  spray:  { cols: ['rgba(255,255,255,.92)'], n: 5 },
+  heart:  { cols: ['#fb7185', '#fecdd3'], n: 10 }
+};
+function burst(x, y, kind, k, dirX){
+  const B = BURST[kind] || BURST.ok;
+  for (let i = 0; i < B.n; i++){
+    const a = Math.random() * TAU, sp = (40 + Math.random() * 160) * k * (kind === 'bad' ? 0.5 : 1);
+    V.parts.push({
+      x: x + (Math.random() - 0.5) * 16 * k, y: y + (Math.random() - 0.5) * 10 * k,
+      vx: Math.cos(a) * sp - (kind === 'bad' ? 20 * k : 70 * k) + (dirX || 0), vy: Math.sin(a) * sp - (kind === 'bad' ? 60 * k : 90 * k),
+      life: 1, max: 0.55 + Math.random() * 0.5, r: (2 + Math.random() * 3) * k, c: B.cols[i % B.cols.length],
+      shape: kind === 'bad' ? 'smoke' : (i % 3 ? 'dot' : 'star'), g: kind === 'bad' ? -40 : 420
+    });
+  }
+  if (V.parts.length > 280) V.parts.splice(0, V.parts.length - 280);
+}
+function trail(x, y, kind, k){
+  /* 连击拖尾：每帧吐一小口 */
+  const B = BURST[kind];
+  V.parts.push({ x: x + (Math.random() - 0.5) * 6 * k, y: y + (Math.random() - 0.5) * 14 * k, vx: -(160 + Math.random() * 120) * k, vy: (Math.random() - 0.5) * 50 * k,
+    life: 1, max: 0.35 + Math.random() * 0.3, r: (2.2 + Math.random() * 2.6) * k, c: B.cols[Math.floor(Math.random() * B.cols.length)], shape: 'dot', g: 0 });
+}
+function updateParts(dt){
+  for (let i = V.parts.length - 1; i >= 0; i--){
+    const p = V.parts[i];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.life -= dt / p.max;
+    if (p.life <= 0) V.parts.splice(i, 1);
+  }
+}
+function drawParts(ctx){
+  for (const p of V.parts){
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+    if (p.shape === 'star') star4(ctx, p.x, p.y, p.r * 2.3 * (0.6 + p.life * 0.4), p.c);
+    else if (p.shape === 'smoke'){ cir(ctx, p.x, p.y, p.r * (1.9 - p.life * 0.9)); ctx.fillStyle = p.c; ctx.fill(); }
+    else { cir(ctx, p.x, p.y, p.r * (0.45 + p.life * 0.55)); ctx.fillStyle = p.c; ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+}
+function floatText(x, y, text, c){ V.texts.push({ x, y, text, c, life: 1 }); }
+function updateTexts(dt){ for (let i = V.texts.length - 1; i >= 0; i--){ const p = V.texts[i]; p.y -= 46 * dt; p.life -= dt / 0.9; if (p.life <= 0) V.texts.splice(i, 1); } }
+function drawTexts(ctx, k){
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 ' + Math.round(17 * k) + 'px sans-serif';
+  for (const p of V.texts){
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.6));
+    ctx.lineWidth = 4 * k; ctx.strokeStyle = 'rgba(10,14,30,.75)'; ctx.strokeText(p.text, p.x, p.y);
+    ctx.fillStyle = p.c; ctx.fillText(p.text, p.x, p.y);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawShadow(ctx, x, y, w, k){
+  ell(ctx, x, y + 3 * k, w * k, 5 * k); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill();
+}
+
+/* ---------- 总渲染：天空 → 太阳 → 远景 → 中景 → 路 → 空中飘的东西。返回缩放比例和落地点 ---------- */
+function renderScene(ctx, W, H, o){
+  const sc = SCENES[o.scene] || SCENES.park;
+  const k = clamp(Math.min(W / 520, H / 250), 0.55, 1.5);
+  if (V.tiles && (V.W !== W || V.H !== H || V.scene !== o.scene)) V.tiles = null;
+  V.W = W; V.H = H; V.scene = o.scene; V.k = k;
+  if (!V.tiles) V.tiles = buildTiles(o.scene, W, H, k);
+  const gy = Math.round(H * sc.gy), TW = V.TW;
+  V.off = wrap(V.off + (30 + o.speed * 3.2) * k * o.st.k * o.dt, TW * 12);
+  V.gy = gy;
+  V.vy = gy + (sc.ground === 'track' || sc.ground === 'dirt' ? 10 * k : 0);
+  ctx.save();
+  if (o.shake > 0) ctx.translate((Math.random() - 0.5) * 9 * o.shake, (Math.random() - 0.5) * 7 * o.shake);
+  /* 天空 */
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  sc.sky.forEach((col, i) => g.addColorStop(i / (sc.sky.length - 1), col));
+  ctx.fillStyle = g; ctx.fillRect(-10, -10, W + 20, H + 20);
+  if (sc.sun){
+    const sx = sc.sun.x * W, sy = sc.sun.y * H, r = sc.sun.r * k * 1.9;
+    const sg = ctx.createRadialGradient(sx, sy, r * 0.5, sx, sy, r * 3.4);
+    sg.addColorStop(0, sc.sun.glow || 'rgba(255,246,183,.55)'); sg.addColorStop(1, 'rgba(255,246,183,0)');
+    ctx.fillStyle = sg; ctx.fillRect(sx - r * 3.4, sy - r * 3.4, r * 6.8, r * 6.8);
+    cir(ctx, sx, sy, r); ctx.fillStyle = sc.sun.c; ctx.fill();
+  }
+  drawTile(ctx, V.tiles.far, 0.17);
+  (sc.dyn || []).forEach(d => d.draw(ctx, wrap(d.wx * TW - V.off * d.f, TW) - 40 * k, gy, k, o.t, W, H));
+  drawTile(ctx, V.tiles.mid, 0.45);
+  drawGround(ctx, sc, W, H, gy, V.off, k);
+  updateAmbient(sc.amb, o.dt, k, gy, o.speed, o.t);
+  drawAmbient(ctx, sc.amb, o.t);
+  ctx.restore();
+  return { k, gy: V.vy, horizon: gy };
+}
+/* =====================================================================
+   第三部分：游戏流程
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+
+/* ---------- 本机存档。存不上（比如无痕模式）也不影响玩 ---------- */
+function lsGet(k, fb){ try { const v = localStorage.getItem(k); return v === null ? fb : v; } catch (e) { return fb; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+function lsJSON(k, fb){ try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? fb : v; } catch (e) { return fb; } }
+const K = { players: 'mr_players', cur: 'mr_current', scores: 'mr_scores', set: 'mr_settings', tips: 'mr_tips' };
+const kProg = pid => 'mr_prog_' + pid, kWrong = pid => 'mr_wrong_' + pid, kBag = pid => 'mr_bag_' + pid;
+const AVATAR = ['#fde68a', '#f472b6', '#60a5fa', '#4ade80', '#c084fc', '#fb923c', '#22d3ee', '#f87171'];
+function loadPlayers(){ const a = lsJSON(K.players, null); return Array.isArray(a) && a.length ? a : [{ id: 'p1', name: '玩家1', c: AVATAR[0] }]; }
+function savePlayers(a){ lsSet(K.players, JSON.stringify(a)); }
+function curPlayer(){ const a = loadPlayers(); return a.find(p => p.id === lsGet(K.cur, '')) || a[0]; }
+let SET = Object.assign({ time: 'normal', sound: true }, lsJSON(K.set, {}));
+function saveSet(){ lsSet(K.set, JSON.stringify(SET)); }
+function timeMult(){ return TIME_MULT[SET.time] || 1; }
+function progOf(pid){ return lsJSON(kProg(pid), {}); }
+function skillProg(pid, sid){ return progOf(pid)[sid] || { cleared: 0, stars: [] }; }
+function wrongOf(pid){ const a = lsJSON(kWrong(pid), []); return Array.isArray(a) ? a : []; }
+/* 一共解锁了几种座驾（1～10） */
+function unlockedMax(pid){
+  let m = 0; const p = progOf(pid);
+  SKILLS.forEach(s => { m = Math.max(m, (p[s.id] && p[s.id].cleared) || 0); });
+  return Math.min(10, m + 1);
+}
+
+/* ---------- 音效：现用振荡器合成，不带音频文件 ---------- */
+let AC = null;
+const NOTE = {
+  tap:   [[520, 0.05, 'sine', 0.04]],
+  ok:    [[523, 0.09], [659, 0.09], [784, 0.14]],
+  fast:  [[659, 0.07], [784, 0.07], [1047, 0.12]],
+  bad:   [[220, 0.16, 'triangle', 0.1], [185, 0.2, 'triangle', 0.1]],
+  win:   [[523, 0.11], [659, 0.11], [784, 0.11], [1047, 0.3]],
+  lose:  [[392, 0.18, 'triangle', 0.1], [330, 0.2, 'triangle', 0.1], [262, 0.36, 'triangle', 0.1]],
+  hit:   [[880, 0.05, 'square', 0.05], [1320, 0.1, 'square', 0.05]],
+  hurt:  [[160, 0.2, 'sawtooth', 0.08]]
+};
+function sfx(name){
+  if (!SET.sound) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    let at = AC.currentTime;
+    for (const [f, d, w, v] of (NOTE[name] || NOTE.tap)){
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = w || 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(v || 0.11, at + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + d);
+      o.connect(g); g.connect(AC.destination); o.start(at); o.stop(at + d + 0.02);
+      at += d * 0.9;
+    }
+  } catch (e) {}
+}
+
+/* ---------- 弹层 ---------- */
+let ACT = {};
+function openOvl(html, cls){ $('ovlCard').className = 'ovl-card ' + (cls || ''); $('ovlCard').innerHTML = html; $('ovl').hidden = false; }
+function closeOvl(){ $('ovl').hidden = true; ACT = {}; }
+function ovlOpen(){ return !$('ovl').hidden; }
+function confirmOvl(text, yes, fn){
+  openOvl('<div class="ovl-text" style="font-size:16px;margin-top:4px">' + esc(text) + '</div>' +
+    '<button class="ovl-btn warm" data-act="yes">' + esc(yes) + '</button><button class="ovl-btn" data-act="no" style="background:rgba(255,255,255,.1);color:#eef2ff;box-shadow:none">先不</button>', 'warn');
+  ACT = { yes(){ closeOvl(); fn(); }, no(){ closeOvl(); } };
+}
+
+/* ---------- 一局的状态 ---------- */
+const G = {
+  phase: 'idle',            /* idle 没在玩 | answering 答题中 | locked 等下一题 | over 结束 */
+  mode: 'level', skill: null, stage: 1, stIdx: 0, st: STAGES[0], title: '', pid: '',
+  queue: [], cur: null, att: 0, done: 0, total: 0, dots: [],
+  wrongN: 0, wrongList: [], cats: {}, reCount: {}, book: null,
+  inp: '', remInp: '', remFocus: 0,
+  speed: 30, target: 30, best: 30, sum: 0, frames: 0, streak: 0, bestStreak: 0,
+  elapsed: 0, par: 8, times: [], timeBonus: 0,
+  hearts: 3, gap: 20, chaserSpeed: 40,
+  bossHP: 8, bossMax: 8, bossHit: 0, bossAtk: 0, bossKind: 'mul',
+  flash: 0, shake: 0, boost: 0, startAt: 0, timers: [], note: ''
+};
+const CUR = { screen: 'menu' };
+const BASE_SPEED = 30, MAX_SPEED = 100, FLOOR_SPEED = 15;
+function after(ms, fn){ G.timers.push(setTimeout(fn, ms)); }
+function clearTimers(){ G.timers.forEach(clearTimeout); G.timers = []; }
+function ansText(p){ return Array.isArray(p.answer) ? p.answer[0] + ' 余 ' + p.answer[1] : String(p.answer); }
+function setFb(cls, html){ const f = $('fb'); f.className = 'fb ' + cls; f.innerHTML = html; }
+function playerX(){ return (G.mode === 'boss' ? 0.2 : 0.3) * cvW; }
+
+/* ---------- 开一局 ---------- */
+function startLevel(cfg){
+  const st = STAGES[cfg.stIdx != null ? cfg.stIdx : cfg.stage - 1], player = curPlayer(), bag = lsJSON(kBag(player.id), {});
+  clearTimers(); closeOvl();
+  Object.assign(G, {
+    mode: cfg.mode, skill: cfg.skill || null, stage: cfg.stage || 1, stIdx: st.idx, st, title: cfg.title || '', count: cfg.count || 10, pid: player.id,
+    queue: [], cur: null, att: 0, done: 0, total: 0, dots: [], wrongN: 0, wrongList: [], cats: {}, reCount: {}, book: null, round2: false, note: '',
+    inp: '', remInp: '', remFocus: 0, speed: BASE_SPEED, target: BASE_SPEED, best: BASE_SPEED, sum: 0, frames: 0, streak: 0, bestStreak: 0,
+    elapsed: 0, times: [], timeBonus: 0, hearts: 3, gap: 22, bossHP: 8, bossMax: 8, bossHit: 0, bossAtk: 0,
+    flash: 0, shake: 0, boost: 0
+  });
+  G.queue = cfg.items ? cfg.items.slice() : buildQueue(bag, cfg.kinds, G.count);
+  lsSet(kBag(player.id), JSON.stringify(bag));             /* 题袋位置在开局时就记下来，中途退出也不浪费 */
+  G.queue.forEach((p, i) => { p.idx = i; });
+  G.total = G.queue.length;
+  G.dots = G.queue.map(() => 0);
+  G.bossKind = BOSS_KIND[cfg.skill] || 'mix';
+  if (cfg.mode === 'chase') G.chaserSpeed = 38 + G.stage * 1.2;
+  G.cfg = cfg;                                                   /* 结算页「再来一次」要用 */
+  document.documentElement.style.setProperty('--ac', st.color);
+  V.parts = []; V.texts = []; V.amb = []; V.tiles = null; V.off = 0;
+  const sk = G.skill ? SKILL_MAP[G.skill].name : '';
+  $('gSkill').textContent = cfg.title || sk + (cfg.mode === 'chase' ? ' · 逃离追赶' : '');
+  $('gStage').textContent = cfg.mode === 'boss' ? '打怪兽 · ' + st.emoji + ' ' + st.name : (cfg.stage && cfg.mode !== 'free' && cfg.mode !== 'review' ? '第 ' + cfg.stage + ' 关 · ' : '') + st.emoji + ' ' + st.name;
+  $('hTag').textContent = st.name + ' · ' + st.place;
+  $('hSpeedU').textContent = ' ' + st.unit;
+  $('hGap').hidden = cfg.mode !== 'chase';
+  $('bossHud').hidden = cfg.mode !== 'boss';
+  /* 打怪兽时画面上方被血条占了，速度标签先收起来 */
+  document.querySelector('.hud-speed').hidden = cfg.mode === 'boss';
+  $('hTag').hidden = cfg.mode === 'boss';
+  $('vMark').classList.toggle('show', cfg.mode === 'chase');
+  buildPad(); updateHearts(); updateStreak(); updateDots(); updateBossHud();
+  show('game');
+  resizeGame();                                              /* 开局就量好画布尺寸，第一帧的粒子、飘字位置才对 */
+  G.startAt = performance.now();
+  nextProblem();
+}
+
+/* ---------- 出下一题 ---------- */
+function nextProblem(){
+  if (!G.queue.length){
+    /* 错题复习：第一轮答完后，这一轮里一次就算对的题，马上换个数字再考一遍（见 reviewSecondRound）
+       打怪兽：题出完了怪兽还没倒下，不能算赢——再加几题接着打（见 bossMoreQuestions） */
+    let more = false;
+    if (G.mode === 'review') more = reviewSecondRound();
+    else if (G.mode === 'boss') more = bossMoreQuestions();
+    if (!more){ finishLevel(G.mode !== 'boss' || G.bossHP <= 0); return; }
+  }
+  const p = G.cur = G.queue.shift();
+  G.att = 0; G.phase = 'answering';
+  G.inp = ''; G.remInp = ''; G.remFocus = 0;
+  G.par = parSeconds(p, timeMult());
+  G.elapsed = 0; G.tStart = performance.now();
+  const rem = Array.isArray(p.answer);
+  $('qText').textContent = p.text;
+  $('qEq').textContent = rem ? '= ? … ?' : '= ?';
+  $('qRetag').hidden = !(p.re || p.again);
+  $('qRetag').textContent = p.again ? '换个数字再考' : '再考一次';
+  $('aLabQ').hidden = $('aLabR').hidden = $('aBox2').hidden = !rem;
+  setFb('', '');
+  if (G.note){ setFb('ok', G.note); G.note = ''; }              /* 出下一题前留下的一句话，比如「怪兽还没倒下」 */
+  $('tBar').classList.remove('over'); $('tLabel').classList.remove('over');
+  drawAnswer(); updateDots();
+}
+/* 打怪兽：题出完了怪兽还有血，就不能算赢——按原来的题型再加 5 题。
+   返回 true = 这一局还有题要出；false = 怪兽已经倒了，或者没法再加题。 */
+function bossMoreQuestions(){
+  if (G.bossHP <= 0 || !G.cfg || !G.cfg.kinds) return false;
+  const bag = lsJSON(kBag(G.pid), {});
+  const more = buildQueue(bag, G.cfg.kinds, 5);
+  if (!more.length) return false;
+  more.forEach(p => { p.idx = G.dots.length; G.dots.push(0); G.queue.push(p); });
+  lsSet(kBag(G.pid), JSON.stringify(bag));
+  G.total = G.dots.length;
+  G.note = '怪兽还剩 ' + G.bossHP + ' 格血，打倒它才算赢——再来 ' + more.length + ' 题！';
+  return true;
+}
+/* 错题复习的第二轮：这一轮里一次就算对过、还留在错题本里的题，每道换个数字再考一遍，顺序打乱。
+   返回 true = 这一局还有题要出；false = 不是复习、或者第二轮已经出过了、或者没有需要再考的题。 */
+function reviewSecondRound(){
+  if (G.mode !== 'review' || G.round2 || !G.book || !G.book.length) return false;
+  G.round2 = true;
+  const again = G.book.filter(x => x.ok >= 1);
+  if (!again.length) return false;
+  const pid = G.pid, bag = lsJSON(kBag(pid), {});
+  seededOrder(again.length, (Date.now() & 0x7fffffff) || 1).forEach(i => {
+    const x = again[i], p = makeProblem(x.kind, variantOf(x.kind, x.p, bag));
+    p.rid = x; p.skill = x.skill; p.again = true; p.idx = G.dots.length;
+    G.dots.push(0); G.queue.push(p);
+  });
+  lsSet(kBag(pid), JSON.stringify(bag));
+  G.total = G.dots.length;
+  return true;
+}
+function drawAnswer(){
+  const rem = !!G.cur && Array.isArray(G.cur.answer), second = rem && G.remFocus === 1;
+  $('aMain').textContent = G.inp; $('aRem').textContent = G.remInp;
+  $('aBox').classList.toggle('on', !second); $('aBox').classList.toggle('ph', !G.inp && !second);
+  $('aBox2').classList.toggle('on', second); $('aBox2').classList.toggle('ph', !G.remInp && second);
+  $('aBox').querySelector('.caret').style.visibility = second ? 'hidden' : 'visible';
+  $('aBox2').querySelector('.caret').style.visibility = second ? 'visible' : 'hidden';
+}
+function shakeAns(){ const b = $('aBox2').classList.contains('on') ? $('aBox2') : $('aBox'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+
+/* ---------- 数字键盘（页面里的，手机上不会弹出系统键盘） ---------- */
+function buildPad(){
+  const pad = $('pad'); pad.innerHTML = '';
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 'del', 0, 'ok'].forEach(k => {
+    const b = document.createElement('button');
+    if (k === 'del'){ b.className = 'pk-del'; b.textContent = '⌫'; b.setAttribute('aria-label', '删一个数字'); b.onclick = keyDel; }
+    else if (k === 'ok'){ b.className = 'pk-ok'; b.textContent = '✓'; b.setAttribute('aria-label', '确定'); b.onclick = keyOk; }
+    else { b.textContent = k; b.onclick = () => keyIn(String(k)); }
+    pad.appendChild(b);
+  });
+}
+function keyIn(d){
+  if (G.phase !== 'answering' || ovlOpen()) return;
+  sfx('tap');
+  if (Array.isArray(G.cur.answer)){ if (G.remFocus === 0){ if (G.inp.length < 3) G.inp += d; } else if (G.remInp.length < 2) G.remInp += d; }
+  else if (G.inp.length < 7) G.inp += d;
+  drawAnswer();
+}
+function keyDel(){
+  if (G.phase !== 'answering' || ovlOpen()) return;
+  if (Array.isArray(G.cur.answer)){
+    if (G.remFocus === 1){ if (G.remInp) G.remInp = G.remInp.slice(0, -1); else G.remFocus = 0; }
+    else G.inp = G.inp.slice(0, -1);
+  } else G.inp = G.inp.slice(0, -1);
+  drawAnswer();
+}
+function keyOk(){
+  if (G.phase !== 'answering' || ovlOpen()) return;
+  const p = G.cur;
+  let val;
+  if (Array.isArray(p.answer)){
+    if (!G.inp && G.remFocus === 0){ shakeAns(); setFb('err', '先填商（能分几份）'); return; }
+    if (G.remFocus === 0){ G.remFocus = 1; drawAnswer(); setFb('err', '商填好了，再填余数（剩下几个）'); return; }
+    if (!G.remInp){ shakeAns(); setFb('err', '还差余数没填'); return; }
+    val = [+G.inp, +G.remInp];
+  } else {
+    if (!G.inp){ shakeAns(); return; }
+    val = +G.inp;
+  }
+  setFb('', '');
+  const dt = (performance.now() - G.tStart) / 1000;
+  const right = Array.isArray(val) ? (val[0] === p.answer[0] && val[1] === p.answer[1]) : val === p.answer;
+  if (right) onRight(dt); else onWrong(val, dt);
+}
+
+/* ---------- 答对 ---------- */
+function onRight(dt){
+  const p = G.cur, fast = dt <= G.par / 2;
+  G.phase = 'locked';
+  if (G.att === 0){
+    if (!p.re){ G.done++; G.dots[p.idx] = 1; } else G.dots[p.idx] = 2;
+    G.streak++; G.bestStreak = Math.max(G.bestStreak, G.streak);
+    G.times.push(dt); G.timeBonus += Math.max(0, G.par - dt) * 5;
+    G.target = Math.min(MAX_SPEED, G.target + 18 + (G.streak >= 5 ? 4 : 0));
+    sfx(fast ? 'fast' : 'ok');
+    if (G.mode === 'review' && p.rid && G.book){          /* G.book 为空就不是在复习，不能再往错题本里记 */
+      p.rid.ok++;
+      const bi = G.book.indexOf(p.rid);
+      if (p.rid.ok >= 2 && bi >= 0) G.book.splice(bi, 1);          /* 换数字连对两次，这道错题就算过关 */
+      lsSet(kWrong(G.pid), JSON.stringify(G.book));                 /* 对过一次也要记下来，以后接着数 */
+    }
+  } else {
+    if (!p.re){ G.done++; G.dots[p.idx] = Math.max(G.dots[p.idx], 2); }
+    G.target = Math.min(MAX_SPEED, G.target + 6);
+    sfx('ok');
+  }
+  G.boost = 1;
+  const k = V.k, px = playerX(), py = V.vy - 34 * k;
+  burst(px + 34 * k, py, G.att === 0 ? (G.streak >= 5 ? 'rocket' : G.streak >= 3 ? 'fire' : 'ok') : 'ok', k);
+  if (G.mode === 'boss') bossHit(fast && G.att === 0);   /* 第二次才算对也算打中一下，只是不暴击 */
+  let msg;
+  if (G.att === 0){
+    msg = '✓ <b>' + esc(ansText(p)) + '</b> · ' + dt.toFixed(1) + ' 秒' + (fast ? ' ⚡好快' : '');
+    if (G.streak >= 3) msg += '　' + (G.streak >= 5 ? '🚀 连对 ' + G.streak + ' 题！' : '🔥 连对 ' + G.streak + ' 题');
+    if (G.mode === 'review' && p.rid && p.rid.ok >= 1) msg += '　📖 这道错题' + (p.rid.ok >= 2 ? '过关啦' : '再对一次就过关');
+    floatText(px, py - 26 * k, fast ? '好快！' : '答对了', '#bbf7d0');
+  } else {
+    msg = '✓ <b>' + esc(ansText(p)) + '</b>　第二次算对了，下一次争取一次就对';
+    floatText(px, py - 26 * k, '对了', '#fde68a');
+  }
+  setFb('ok', msg);
+  updateStreak(); updateDots();
+  after(620, () => { if (G.phase === 'locked') nextProblem(); });
+}
+
+/* ---------- 答错 ---------- */
+function onWrong(val, dt){
+  const p = G.cur, d = p.diag(val);
+  G.wrongN++; G.streak = 0; updateStreak();
+  G.flash = 1; G.shake = 0.7;
+  const cat = d ? CAT_NAME[d.cat] : '其它';
+  G.cats[cat] = (G.cats[cat] || 0) + 1;
+  recordWrong(p, d);
+  shakeAns();
+  if (G.att === 0){
+    /* 第一次错：只给方法提示，不给答案，再试一次；计时重新开始 */
+    G.att = 1;
+    G.target = Math.max(FLOOR_SPEED, G.target - 8);
+    sfx('bad');
+    G.inp = ''; G.remInp = ''; G.remFocus = 0; drawAnswer();
+    G.elapsed = 0; G.tStart = performance.now();
+    /* 第一次错只说错在哪一类——完整的解释里带着答案，要留到第二次错时的讲解卡 */
+    setFb('err', '✗ 再想想：<b>' + esc(p.hint) + '</b>' + (d ? '<br>可能错在：' + esc(CAT_NAME[d.cat]) : ''));
+    return;
+  }
+  /* 第二次也错：给出完整过程；闯关时这道题稍后再考一次 */
+  G.att = 2; G.phase = 'locked';
+  G.target = Math.max(FLOOR_SPEED, G.target - 24);
+  if (!p.re){ G.done++; G.dots[p.idx] = 3; }
+  sfx('bad');
+  if (!G.wrongList.some(x => x.p === p || pKey(x.p.kind, x.p.p) === pKey(p.kind, p.p))) G.wrongList.push({ p, d });
+  if (G.mode === 'boss') bossAttack();
+  updateDots();
+  showSteps(p, d);
+}
+function showSteps(p, d){
+  const lose = G.mode === 'boss' && G.hearts <= 0;
+  openOvl(
+    '<div class="ovl-title" style="color:var(--warn)">✗ 没关系，看看它是怎么算的</div>' +
+    '<div class="ovl-q">' + esc(p.text) + ' = <b>' + esc(ansText(p)) + '</b></div>' +
+    '<div class="ovl-steps">' + p.steps.map(s => '<div>' + esc(s) + '</div>').join('') +
+      (G.mode === 'boss' || G.mode === 'review' ? '' : '<div class="note">这道题过几题会再考你一次</div>') + '</div>' +
+    '<div class="ovl-dg">' + (d ? '你刚才错在：' + esc(d.text) : '对照上面每一步，看看自己哪一步不一样') + '</div>' +
+    '<button class="ovl-btn warm" data-act="go">' + (lose ? '知道了' : '记住了，继续 →') + '</button>', 'warn');
+  ACT = { go(){ closeOvl(); if (lose){ finishLevel(false); return; } requeue(p); nextProblem(); } };
+}
+/* 同一道题最多再考两次，免得卡在一道题上出不去 */
+function requeue(p){
+  if (G.mode === 'boss' || p.re) return;
+  const key = pKey(p.kind, p.p);
+  G.reCount[key] = (G.reCount[key] || 0) + 1;
+  if (G.reCount[key] > 2) return;
+  G.queue.splice(Math.min(2, G.queue.length), 0, Object.assign({}, p, { re: true }));
+}
+function recordWrong(p, d){
+  if (G.mode === 'review' && p.rid && G.book){            /* G.book 为空就不是在复习，不能把错题本存成空的 */
+    p.rid.ok = 0; p.rid.n++; p.rid.last = Date.now(); if (d) p.rid.cat = d.cat;
+    lsSet(kWrong(G.pid), JSON.stringify(G.book));
+    return;
+  }
+  const list = wrongOf(G.pid), key = pKey(p.kind, p.p);
+  let e = list.find(x => pKey(x.kind, x.p) === key);
+  if (!e){ e = { kind: p.kind, p: p.p, skill: p.skill || G.skill, n: 0, ok: 0 }; list.push(e); }
+  e.n++; e.ok = 0; e.last = Date.now(); if (d) e.cat = d.cat;
+  if (list.length > 80) list.splice(0, list.length - 80);
+  lsSet(kWrong(G.pid), JSON.stringify(list));
+}
+
+/* ---------- 追赶、打怪兽 ---------- */
+function caught(){
+  G.hearts--; updateHearts();
+  sfx('hurt'); G.shake = 1;
+  burst(playerX(), V.vy - 34 * V.k, 'heart', V.k);
+  if (G.hearts <= 0){ finishLevel(false); return; }
+  G.phase = 'locked';
+  G.gap = 24; G.speed = 26; G.target = BASE_SPEED;
+  openOvl('<div class="ovl-title" style="color:var(--bad);font-size:18px">被' + esc(G.st.chName) + '追上了！</div>' +
+    '<div class="ovl-text">还剩 ' + G.hearts + ' 颗心。深呼吸，算对一题就把它甩开。</div>' +
+    '<button class="ovl-btn" data-act="go">继续跑 →</button>', 'bad');
+  ACT = { go(){
+    closeOvl();
+    G.inp = ''; G.remInp = ''; G.remFocus = 0; drawAnswer();
+    G.elapsed = 0; G.tStart = performance.now(); G.phase = 'answering';
+  } };
+}
+function bossHit(fast){
+  const dmg = fast ? 2 : 1;
+  G.bossHP = Math.max(0, G.bossHP - dmg);
+  G.bossHit = 1; G.shake = 0.5;
+  sfx('hit');
+  burst(cvW * 0.72, V.vy - 60 * V.k, 'hit', V.k, 220 * V.k);
+  floatText(cvW * 0.78, V.vy - 130 * V.k, (fast ? '暴击 −' : '−') + dmg, '#fde047');
+  updateBossHud();
+  /* 怪兽血打光：先停在 'ending'，这样 0.6 秒后「出下一题」的定时器不会再出新题 */
+  if (G.bossHP <= 0){ G.phase = 'ending'; after(750, () => finishLevel(true)); }
+}
+function bossAttack(){
+  G.hearts--; updateHearts();
+  G.bossAtk = 1; G.shake = 1;
+  sfx('hurt');
+  burst(playerX(), V.vy - 34 * V.k, 'heart', V.k);
+}
+function updateHearts(){
+  $('gHearts').innerHTML = (G.mode === 'chase' || G.mode === 'boss') ? [0, 1, 2].map(i => '<span class="' + (i < G.hearts ? '' : 'off') + '">❤️</span>').join('') : '';
+}
+function updateBossHud(){
+  $('bossName').textContent = BOSS_NAME[G.bossKind] + ' · 算对一下打它一下，半时间内算对是暴击';
+  $('bossSegs').innerHTML = Array.from({ length: G.bossMax }, (_, i) => '<div class="boss-seg' + (i < G.bossHP ? '' : ' off') + '"></div>').join('');
+}
+function updateStreak(){
+  const s = $('gStreak');
+  s.textContent = (G.streak >= 5 ? '🚀 ' : '🔥 ') + '连对 ' + G.streak;
+  s.classList.toggle('show', G.streak >= 2);
+}
+function updateDots(){
+  const sym = ['○', '●', '◐', '✕'], col = ['rgba(255,255,255,.4)', '#4ade80', '#fbbf24', '#fb7185'];
+  $('gDots').innerHTML = G.dots.map(x => '<span style="color:' + col[x] + '">' + sym[x] + '</span>').join('');
+}
+
+/* ---------- 画布与主循环 ---------- */
+const cv = $('cv'), cvx = cv.getContext('2d');
+const heroCv = $('heroCv'), heroCtx = heroCv.getContext('2d');
+let cvW = 0, cvH = 0, heroW = 0, heroH = 0, lastDt = 0.016, hudAcc = 0, heroIdx = 0;
+function fit(c, x, w, h){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function resizeGame(){
+  const r = $('gStageBox').getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  if (r.width !== cvW || r.height !== cvH){ cvW = r.width; cvH = r.height; fit(cv, cvx, cvW, cvH); }
+}
+new ResizeObserver(resizeGame).observe($('gStageBox'));
+
+function stepGame(dt){
+  if (G.phase === 'answering' && !ovlOpen()){
+    G.elapsed += dt;
+    if (G.elapsed > G.par) G.target = Math.max(FLOOR_SPEED, G.target - 5 * dt);   /* 超时：开始一点点减速 */
+  }
+  G.speed += (G.target - G.speed) * Math.min(1, dt * 5);
+  G.best = Math.max(G.best, G.speed); G.sum += G.speed; G.frames++;
+  G.flash = Math.max(0, G.flash - dt * 2.6); G.shake = Math.max(0, G.shake - dt * 4); G.boost = Math.max(0, G.boost - dt * 1.6);
+  G.bossHit = Math.max(0, G.bossHit - dt * 4); G.bossAtk = Math.max(0, G.bossAtk - dt * 2.5);
+  if (G.mode === 'chase' && G.phase === 'answering' && !ovlOpen()){
+    G.gap += (G.speed - G.chaserSpeed) * 0.12 * dt;
+    if (G.gap <= 0){ G.gap = 0; caught(); }
+  }
+  if (G.phase !== 'idle' && G.phase !== 'over'){
+    if (G.streak >= 3) trail(playerX() - 36 * V.k, V.vy - 30 * V.k, G.streak >= 5 ? 'rocket' : 'fire', V.k);
+    if (G.st.veh === 'boat' && Math.random() < 0.5) burst(playerX() + 58 * V.k, V.vy - 1, 'spray', V.k, 120 * V.k);
+  }
+  updateParts(dt); updateTexts(dt);
+}
+function updateHud(dt){
+  hudAcc += dt; if (hudAcc < 0.08) return; hudAcc = 0;
+  $('hSpeedN').textContent = speedText(G.st, G.speed);
+  const fill = $('vFill');
+  fill.style.width = Math.max(0, Math.min(100, G.speed)) + '%';
+  fill.classList.toggle('over', G.speed < 26);
+  if (G.mode === 'chase'){
+    $('vMark').style.left = 'calc(' + G.chaserSpeed + '% - 2px)';
+    const h = $('hGap');
+    h.textContent = G.st.chName + '在身后 ' + Math.max(0, G.gap).toFixed(0) + ' 米';
+    h.classList.toggle('danger', G.gap < 8);
+  }
+  if (G.phase === 'answering'){
+    const over = G.elapsed > G.par;
+    $('tFill').style.width = (Math.max(0, 1 - G.elapsed / G.par) * 100) + '%';
+    $('tBar').classList.toggle('over', over); $('tLabel').classList.toggle('over', over);
+    $('tLabel').textContent = over ? '超时了，正在减速… 算出来就加速！' : '目标 ' + G.par + ' 秒 · 已用 ' + Math.floor(G.elapsed) + ' 秒';
+  } else if (G.phase === 'locked' || G.phase === 'over'){
+    $('tFill').style.width = '100%'; $('tBar').classList.remove('over'); $('tLabel').classList.remove('over');
+    $('tLabel').textContent = '';
+  }
+}
+function drawGame(){
+  if (!cvW || !cvH) return;
+  const c = cvx, W = cvW, H = cvH;
+  const r = renderScene(c, W, H, { scene: G.st.scene, speed: G.speed, t: T, dt: lastDt, st: G.st, shake: G.shake });
+  const k = r.k, gy = r.gy, px = playerX(), py = gy - 34 * k;
+  if (G.speed > 62 && G.st.scene !== 'space' && G.st.scene !== 'nearspace'){
+    c.strokeStyle = 'rgba(255,255,255,.32)'; c.lineWidth = 2; c.lineCap = 'round';
+    const n = Math.min(9, Math.floor((G.speed - 62) / 4) + 1);
+    for (let i = 0; i < n; i++){
+      const y = Math.random() * H * 0.75, x = W * (0.36 + Math.random() * 0.58), len = (30 + Math.random() * 70) * k;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + len, y); c.stroke();
+    }
+  }
+  if (G.mode === 'chase'){
+    /* 高铁车身很长，身后 1 米要画得更远，追来的雪人才不会被车身挡住 */
+    const chx = Math.max(-70 * k, px - G.gap * (G.st.id === 'train' ? 12 : 6.5) * k);
+    drawShadow(c, chx, gy, 24, k);
+    c.save(); c.translate(chx, gy); c.scale(k * 0.92, k * 0.92);
+    CHASE[G.st.chaser](c, { ph: T * (9 + G.speed * 0.12), sp: G.chaserSpeed, t: T });
+    c.restore();
+  }
+  drawShadow(c, px, gy, 36, k);
+  c.save(); c.translate(px, gy); c.scale(k, k);
+  VEH[G.st.veh](c, { ph: T * (9 + G.speed * 0.16), sp: G.speed, t: T });
+  c.restore();
+  if (G.mode === 'boss'){
+    c.save(); c.translate(W * 0.8, gy); c.scale(k * 1.25, k * 1.25);
+    drawBoss(c, G.bossKind, { t: T, hit: G.bossHit, atk: G.bossAtk });
+    c.restore();
+  }
+  drawParts(c); drawTexts(c, k);
+  if (G.flash > 0){ c.fillStyle = 'rgba(248,113,113,' + (G.flash * 0.26).toFixed(3) + ')'; c.fillRect(0, 0, W, H); }
+  if (G.boost > 0){
+    const g = c.createRadialGradient(px, py, 4, px, py, 150 * k);
+    g.addColorStop(0, 'rgba(74,222,128,' + (G.boost * 0.28).toFixed(3) + ')'); g.addColorStop(1, 'rgba(74,222,128,0)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+}
+/* 主页背景：当前玩家解锁到的最先进的那种座驾，在它自己的场景里跑 */
+function drawHero(dt){
+  const box = $('menu').querySelector('.hero'), r = box.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  if (r.width !== heroW || r.height !== heroH){ heroW = r.width; heroH = r.height; fit(heroCv, heroCtx, heroW, heroH); }
+  const st = STAGES[heroIdx];
+  const o = renderScene(heroCtx, heroW, heroH, { scene: st.scene, speed: 58, t: T, dt, st, shake: 0 });
+  const px = heroW * 0.3;
+  drawShadow(heroCtx, px, o.gy, 36, o.k);
+  heroCtx.save(); heroCtx.translate(px, o.gy); heroCtx.scale(o.k, o.k);
+  VEH[st.veh](heroCtx, { ph: T * 18, sp: 58, t: T });
+  heroCtx.restore();
+}
+let lastTs = 0, T = 0;
+function tick(ts){
+  requestAnimationFrame(tick);
+  if (!lastTs) lastTs = ts;
+  const dt = Math.min((ts - lastTs) / 1000, 0.05);
+  lastTs = ts; T += dt; lastDt = dt;
+  try {
+    if (CUR.screen === 'game'){ resizeGame(); stepGame(dt); updateHud(dt); drawGame(); }
+    else if (CUR.screen === 'menu') drawHero(dt);
+  } catch (e) { console.error(e); }
+}
+
+/* ---------- 按键（电脑上可以直接用键盘） ---------- */
+document.addEventListener('keydown', e => {
+  if (CUR.screen !== 'game' || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key >= '0' && e.key <= '9'){ keyIn(e.key); e.preventDefault(); }
+  else if (e.key === 'Backspace' || e.key === 'Delete'){ keyDel(); e.preventDefault(); }
+  else if (e.key === 'Enter'){
+    if (ovlOpen()){ const b = $('ovlCard').querySelector('[data-act]'); if (b && !e.repeat && ACT[b.dataset.act]) ACT[b.dataset.act](); }
+    else keyOk();
+    e.preventDefault();
+  } else if (e.key === 'Escape'){
+    /* 讲解卡、被追上的提示这类必须点按钮才能继续的卡片开着时，Esc 不生效——
+       不然它会换成「要退出吗」，选「先不」之后这一关就卡在原地了 */
+    if (!ovlOpen()) $('gBack').click();
+  }
+});
+$('ovlCard').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b && ACT[b.dataset.act]) ACT[b.dataset.act]();
+});
+/* ---------- 切换界面 ---------- */
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  CUR.screen = id;
+  window.scrollTo(0, 0);
+}
+
+/* ---------- 主页 ---------- */
+function renderMenu(){
+  const p = curPlayer(), prog = progOf(p.id), n = wrongOf(p.id).length;
+  $('mAvatar').textContent = p.name.slice(0, 1);
+  $('mAvatar').style.background = 'linear-gradient(135deg,' + p.c + ',rgba(255,255,255,.5))';
+  $('mNick').textContent = p.name;
+  $('mWrongCnt').textContent = n ? '有 ' + n + ' 道错题等着复习' : '还没有错题';
+  document.querySelectorAll('#timeRow .chip').forEach(b => b.classList.toggle('on', b.dataset.time === SET.time));
+  $('soundBtn').textContent = SET.sound ? '🔊 音效：开' : '🔇 音效：关';
+  let m = 0;
+  SKILLS.forEach(s => { if (!s.ext) m = Math.max(m, (prog[s.id] && prog[s.id].cleared) || 0); });
+  heroIdx = Math.min(9, m);
+}
+
+/* ---------- 选知识点 ---------- */
+const MODE_INFO = {
+  level: { title: '闯关：选一个知识点', sub: '每个知识点 10 关 = 10 种座驾，从跑步一路开到太空飞船。闯关不会失败，慢慢来。' },
+  chase: { title: '逃离追赶：选一个知识点', sub: '身后会有家伙追上来，算对就加速甩开它。有 3 颗心，被追上 3 次这一关才算没过。' },
+  boss:  { title: '打怪兽：选一个知识点', sub: '算对一下打它一下，目标时间的一半以内算对是暴击。算错两次它会反击，3 颗心用完就算输。' }
+};
+let pickMode = 'level', mapSkill = null;
+function skillCard(s, pid){
+  const pr = skillProg(pid, s.id), cl = pr.cleared || 0, stars = (pr.stars || []).reduce((a, b) => a + (b || 0), 0);
+  const right = pickMode === 'boss'
+    ? '<div class="sk-prog">' + (pr.bossWon ? '<b>打败过</b>' : '还没打过') + '</div>'
+    : '<div class="sk-prog"><b>' + cl + '</b> / 10 关' + (stars ? '<br>⭐ ' + stars : '') + '</div>';
+  return '<button class="skill" data-skill="' + s.id + '" style="--c:' + s.color + '">' +
+    '<span class="sk-ico">' + s.icon + '</span>' +
+    '<span><span class="sk-name">' + esc(s.name) + '</span>' + (s.ext ? '<span class="sk-tag">拓展</span>' : '') +
+    '<div class="sk-desc">' + esc(s.desc) + '</div></span>' + right + '</button>';
+}
+function renderSkills(){
+  const info = MODE_INFO[pickMode], pid = curPlayer().id;
+  $('skTitle').textContent = info.title; $('skSub').textContent = info.sub;
+  $('skMain').innerHTML = SKILLS.filter(s => !s.ext).map(s => skillCard(s, pid)).join('');
+  $('skExt').innerHTML = SKILLS.filter(s => s.ext).map(s => skillCard(s, pid)).join('');
+  show('skills');
+}
+
+/* ---------- 关卡地图（10 关 = 10 种座驾） ---------- */
+function renderMap(){
+  const s = SKILL_MAP[mapSkill], pr = skillProg(curPlayer().id, s.id), cleared = pr.cleared || 0, stars = pr.stars || [];
+  $('mapTitle').textContent = s.name;
+  $('mapSub').textContent = (cleared >= 10 ? '🏆 这个知识点已经全部通关！想练哪一关都行。' : '') +
+    (pickMode === 'chase'
+      ? '一边算一边被追：算对加速甩开它，被追上会掉一颗心。'
+      : '一共 10 关，每关换一种座驾、换一个地方。算对加速，超过目标时间才慢慢减速，不会失败。');
+  $('journey').innerHTML = STAGES.map(st => '<div class="jnode ' + (st.idx < cleared ? 'done' : st.idx === cleared ? 'next' : 'lock') +
+    '" title="第 ' + (st.idx + 1) + ' 关 ' + st.name + '">' + st.emoji + '</div>').join('');
+  $('stageGrid').innerHTML = STAGES.map(st => {
+    const locked = st.idx > cleared, next = st.idx === cleared, got = stars[st.idx] || 0;
+    return '<button class="stg ' + (locked ? 'lock' : '') + (next ? ' next' : '') + '" data-st="' + st.idx + '"' + (locked ? ' disabled' : '') + '>' +
+      (next ? '<span class="stg-badge">下一关</span>' : '') +
+      '<span class="stg-emoji">' + (locked ? '🔒' : st.emoji) + '</span>' +
+      '<span><div class="stg-name">第 ' + (st.idx + 1) + ' 关 · ' + (locked ? '还没解锁' : st.name) + '</div>' +
+      '<div class="stg-sub">' + (locked ? '先通过第 ' + st.idx + ' 关' : s.stages[st.idx].label + ' · ' + st.place + (pickMode === 'chase' ? ' · 被' + st.chName + '追' : '')) + '</div>' +
+      '<div class="stg-stars">' + (locked ? '' : '★★★'.slice(0, got) + '☆☆☆'.slice(0, 3 - got)) + '</div></span></button>';
+  }).join('');
+  show('map');
+}
+
+/* ---------- 自由练习 ---------- */
+const FREE = { skill: 'mul1d', kinds: {}, count: 10, veh: 0 };
+function renderFree(){
+  const um = unlockedMax(curPlayer().id);
+  if (FREE.veh > um - 1) FREE.veh = um - 1;
+  $('freeSkills').innerHTML = SKILLS.map(s => '<button class="chip' + (FREE.skill === s.id ? ' on' : '') + '" data-fs="' + s.id + '">' + s.icon + ' ' + esc(s.name) + '</button>').join('');
+  const all = {};
+  SKILL_MAP[FREE.skill].stages.forEach(st => Object.keys(st.kinds).forEach(k => { all[k] = 1; }));
+  if (!Object.keys(FREE.kinds).length) FREE.kinds = Object.assign({}, all);
+  $('freeKinds').innerHTML = Object.keys(all).map(k => '<button class="chip' + (FREE.kinds[k] ? ' on' : '') + '" data-fk="' + k + '">' + esc(KIND_LABEL[k] || KINDS[k].sub) + '</button>').join('');
+  $('freeCount').innerHTML = [10, 20, 30].map(n => '<button class="chip' + (FREE.count === n ? ' on' : '') + '" data-fn="' + n + '">' + n + ' 题</button>').join('');
+  $('freeVeh').innerHTML = STAGES.map(st => '<button class="veh' + (FREE.veh === st.idx ? ' on' : '') + (st.idx >= um ? ' lock' : '') + '" data-fv="' + st.idx +
+    '" style="--c:' + st.color + '"' + (st.idx >= um ? ' disabled' : '') + '><b>' + (st.idx >= um ? '🔒' : st.emoji) + '</b>' + (st.idx >= um ? '第 ' + st.idx + ' 关解锁' : st.name) + '</button>').join('');
+  show('free');
+}
+
+/* ---------- 错题本 ---------- */
+function probRow(p, d){
+  return '<div class="wrow"><div class="wrow-head"><span class="wrow-q">' + esc(p.text) + ' =</span><span class="wrow-a">' + esc(ansText(p)) + '</span>' +
+    '<span class="wrow-meta">' + (d ? esc(CAT_NAME[d.cat] || '') : '') + '</span></div>' +
+    '<div class="wrow-body">' + p.steps.map(s => '<div class="step">' + esc(s) + '</div>').join('') +
+    (d ? '<div class="dg">错在：' + esc(d.text) + '</div>' : '') + '</div></div>';
+}
+function toggleRow(e){
+  const h = e.target.closest('.wrow-head');
+  if (h) h.parentElement.classList.toggle('open');
+}
+function renderWrong(){
+  const list = wrongOf(curPlayer().id), cats = {};
+  list.forEach(x => { if (x.cat){ const c = CAT_NAME[x.cat] || '其它'; cats[c] = (cats[c] || 0) + 1; } });
+  $('wrongSub').textContent = list.length
+    ? '一共 ' + list.length + ' 道题，点一道可以看它是怎么算的。复习时一次就算对的题，会马上换个数字再考一遍，又对了才算过关；一次最多复习 8 道。'
+    : '还没有错题，继续保持！';
+  $('wrongCats').innerHTML = Object.keys(cats).sort((a, b) => cats[b] - cats[a]).map(c => '<span class="cat-pill">' + esc(c) + ' ' + cats[c] + ' 次</span>').join('');
+  $('wrongList').innerHTML = list.length ? list.slice().sort((a, b) => (b.n - a.n) || (b.last - a.last)).map(x => {
+    const pr = makeProblem(x.kind, x.p), sk = SKILL_MAP[x.skill];
+    return '<div class="wrow"><div class="wrow-head"><span class="wrow-q">' + esc(pr.text) + ' =</span><span class="wrow-a">' + esc(ansText(pr)) + '</span>' +
+      '<span class="wrow-meta">' + esc(sk ? sk.name : '') + '<br>错过 ' + x.n + ' 次</span></div>' +
+      '<div class="wrow-body">' + pr.steps.map(s => '<div class="step">' + esc(s) + '</div>').join('') + '<div class="dg">提示：' + esc(pr.hint) + '</div></div></div>';
+  }).join('') : '<div class="empty">错题本是空的 🎉</div>';
+  $('reviewStart').style.opacity = list.length ? 1 : 0.4;
+  show('wrong');
+}
+function startReview(){
+  const pid = curPlayer().id, book = wrongOf(pid);
+  if (!book.length) return;
+  const picked = book.slice().sort((a, b) => (b.n - a.n) || (b.last - a.last)).slice(0, 8);
+  const bag = lsJSON(kBag(pid), {}), items = [];
+  picked.forEach(x => {
+    const p = makeProblem(x.kind, variantOf(x.kind, x.p, bag));
+    p.rid = x; p.skill = x.skill;
+    items.push(p);
+  });
+  lsSet(kBag(pid), JSON.stringify(bag));
+  startLevel({ mode: 'review', items, title: '错题复习', stIdx: unlockedMax(pid) - 1 });
+  G.book = book;
+}
+
+/* ---------- 排行榜 ---------- */
+let boardTab = 'rank';
+function renderBoard(){
+  let list = lsJSON(K.scores, []);
+  if (!Array.isArray(list)) list = [];
+  document.querySelectorAll('#board .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === boardTab));
+  if (boardTab === 'me') list = list.filter(x => x.pid === curPlayer().id);
+  list = list.slice().sort((a, b) => boardTab === 'recent' ? b.date - a.date : b.score - a.score).slice(0, 60);
+  $('boardList').innerHTML = list.length ? list.map((e, i) => {
+    const cls = boardTab === 'recent' ? '' : (i === 0 ? ' top1' : i === 1 ? ' top2' : i === 2 ? ' top3' : '');
+    return '<div class="rank-row' + cls + '"><div class="rank-no">' + (boardTab === 'recent' ? '·' : i + 1) + '</div>' +
+      '<div class="rank-main"><div class="rank-nick">' + esc(e.nick) + '</div><div class="rank-sub">' + esc(e.what) + ' · ' + new Date(e.date).toLocaleDateString() + '</div></div>' +
+      '<div class="rank-score">' + e.score + '</div></div>';
+  }).join('') : '<div class="empty">还没有成绩，去跑一关吧！</div>';
+  show('board');
+}
+
+/* ---------- 玩家管理 ---------- */
+function renderPlayers(){
+  const list = loadPlayers(), cur = curPlayer();
+  $('playerList').innerHTML = list.map(p =>
+    '<div class="player-row' + (p.id === cur.id ? ' cur' : '') + '" data-pid="' + p.id + '">' +
+    '<div class="avatar" style="background:' + p.c + '">' + esc(p.name.slice(0, 1)) + '</div>' +
+    '<div class="pr-name">' + esc(p.name) + '</div>' +
+    (p.id === cur.id ? '<span class="mini-btn">当前</span>' : '<button class="mini-btn" data-psw="' + p.id + '">切换</button>') +
+    (list.length > 1 ? '<button class="mini-btn danger" data-pdel="' + p.id + '">删除</button>' : '') + '</div>').join('');
+  show('players');
+}
+function addPlayer(){
+  const inp = $('newPlayerName'), name = inp.value.trim().slice(0, 8);
+  if (!name){ inp.focus(); return; }
+  const list = loadPlayers();
+  list.push({ id: 'p' + Date.now().toString(36), name, c: AVATAR[list.length % AVATAR.length] });
+  savePlayers(list); lsSet(K.cur, list[list.length - 1].id);
+  inp.value = ''; sfx('ok'); renderPlayers();
+}
+
+/* ---------- 结算 ---------- */
+let onNext = null, onAgain = null;
+function finishLevel(won){
+  if (G.phase === 'over') return;
+  G.phase = 'over'; clearTimers(); closeOvl();
+  const avgS = G.frames ? G.sum / G.frames : BASE_SPEED;
+  const hard = G.dots.filter(x => x >= 2).length;                    /* 想了第二遍才过的题数 */
+  const stars = won ? (hard === 0 ? 3 : hard <= 2 ? 2 : 1) : 0;
+  const score = won
+    ? Math.max(0, Math.round(200 + avgS * 10 + (hard === 0 ? 300 : 0) + G.timeBonus + G.bestStreak * 20 - G.wrongN * 60 + (G.mode === 'chase' || G.mode === 'boss' ? G.hearts * 100 : 0)))
+    : Math.max(0, Math.round(40 * G.done));
+  /* 记进度 */
+  const prog = progOf(G.pid), player = curPlayer();
+  let unlock = '';
+  if (G.skill){
+    const sp = prog[G.skill] || { cleared: 0, stars: [] };
+    sp.stars = sp.stars || [];
+    if (G.mode === 'level'){
+      const frontier = (sp.cleared || 0) === G.stage - 1;
+      if (won){
+        sp.cleared = Math.max(sp.cleared || 0, G.stage);
+        sp.stars[G.stage - 1] = Math.max(sp.stars[G.stage - 1] || 0, stars);
+        sp.best = Math.max(sp.best || 0, score);
+        if (frontier && G.stage < 10){ const nx = STAGES[G.stage]; unlock = '🎉 解锁新座驾：<b>' + nx.emoji + '</b>' + nx.name + '（' + nx.place + '）'; }
+        else if (frontier && G.stage === 10) unlock = '🏆 「' + SKILL_MAP[G.skill].name + '」全部通关！';
+      }
+    } else if (won){
+      if (G.mode === 'chase') sp.chase = Math.max(sp.chase || 0, G.stage);
+      if (G.mode === 'boss') sp.bossWon = true;
+    }
+    prog[G.skill] = sp;
+    lsSet(kProg(G.pid), JSON.stringify(prog));
+  }
+  /* 记成绩：闯关每次都记；追赶和打怪兽只记赢的；错题复习不记 */
+  if (G.mode === 'level' || G.mode === 'free' || ((G.mode === 'chase' || G.mode === 'boss') && won)){
+    const sk = G.skill ? SKILL_MAP[G.skill].name + ' ' : '';
+    const what = sk + (G.mode === 'level' ? '第 ' + G.stage + ' 关' : G.mode === 'chase' ? '逃离追赶 第 ' + G.stage + ' 关' : G.mode === 'boss' ? '打怪兽' : '自由练习');
+    let list = lsJSON(K.scores, []);
+    if (!Array.isArray(list)) list = [];
+    list.push({ pid: G.pid, nick: player.name, what: what + ' ' + G.st.emoji + G.st.name, score, date: Date.now() });
+    lsSet(K.scores, JSON.stringify(list.slice(-400)));
+  }
+  showResult(won, stars, score, avgS, hard, unlock);
+}
+function showResult(won, stars, score, avgS, hard, unlock){
+  const sk = G.skill ? SKILL_MAP[G.skill].name : '';
+  let icon = '🎉', title = '', text = '';
+  if (G.mode === 'level'){
+    const last = G.stage >= 10;
+    icon = last ? '🏆' : stars === 3 ? '🌟' : '🎉';
+    title = last ? '「' + sk + '」全部通关！' : '第 ' + G.stage + ' 关' + (stars === 3 ? ' 全对通过！' : ' 通过！');
+    text = stars === 3 ? '一次全对，太厉害了！' : '有 ' + hard + ' 道题想了第二遍，它们都已经在这一关里重新考过了。';
+  } else if (G.mode === 'chase'){
+    icon = won ? '💨' : '😢';
+    title = won ? '成功甩掉' + G.st.chName + '！' : '被' + G.st.chName + '追上了…';
+    text = won ? '又快又准，它根本追不上。' : '算得再快一点就能甩开它。可以先去主页把「思考时间」调成「从容」再来。';
+  } else if (G.mode === 'boss'){
+    icon = won ? '👾' : '🤕';
+    title = won ? '打败了' + BOSS_NAME[G.bossKind] + '！' : BOSS_NAME[G.bossKind] + ' 太厉害了…';
+    text = won ? '每一拳都是算出来的！' : '第二次也算错它才会打你。稳一点，再去主页把「思考时间」调成「从容」试试。';
+  } else if (G.mode === 'free'){
+    icon = '🎯'; title = '练习完成！';
+    text = hard ? '有 ' + hard + ' 道题想了第二遍。' : '全部一次算对！';
+  } else {
+    icon = '📖'; title = '复习完成！';
+    const left = G.book ? G.book.length : 0;
+    text = left ? '错题本里还剩 ' + left + ' 道，下次复习换个数字再考。' : '错题本清空啦！';
+  }
+  $('rIcon').textContent = icon; $('rTitle').textContent = title;
+  $('rStars').innerHTML = (G.mode === 'level' || G.mode === 'free' || G.mode === 'review')
+    ? [1, 2, 3].map(i => '<span class="' + (i <= stars ? '' : 'off') + '">⭐</span>').join('') : '';
+  const avgT = G.times.length ? G.times.reduce((a, b) => a + b, 0) / G.times.length : 0;
+  const fastT = G.times.length ? Math.min.apply(null, G.times) : 0;
+  const firstTry = G.dots.filter(x => x === 1).length;
+  /* 分母用实际考过的题数：打怪兽可能几题就打完，剩下的题没出 */
+  const tiles = [
+    ['得分', score, 1], ['一次就算对', firstTry + ' / ' + Math.max(G.done, firstTry), 0], ['平均用时', avgT ? avgT.toFixed(1) + ' 秒' : '—', 0],
+    ['最快一题', fastT ? fastT.toFixed(1) + ' 秒' : '—', 0], ['最高速度', speedText(G.st, G.best) + '', 0], ['最多连对', G.bestStreak + ' 题', 0]
+  ];
+  if (G.mode === 'chase' || G.mode === 'boss') tiles.push(['剩下的心', G.hearts + ' 颗', 0]);
+  $('rStats').innerHTML = tiles.map(t => '<div class="rs-item"><span class="rs-label">' + t[0] + '</span><span class="rs-value' + (t[2] ? ' gold' : '') + '">' + t[1] + '</span></div>').join('');
+  $('rUnlock').hidden = !unlock; $('rUnlock').innerHTML = unlock;
+  const cats = Object.keys(G.cats).sort((a, b) => G.cats[b] - G.cats[a]);
+  $('rCats').innerHTML = cats.length ? '<div class="wr-title">这次错在哪里（给家长看的）</div>' +
+    cats.map(c => '<span class="cat-pill">' + esc(c) + ' ' + G.cats[c] + ' 次</span>').join('') : '';
+  $('rWrong').innerHTML = G.wrongList.length
+    ? '<div class="wr-title">本关答错的题，再看一遍（点开看过程）</div>' + G.wrongList.map(x => probRow(x.p, x.d)).join('')
+    : '';
+  $('rText').textContent = text;
+  const cfg = G.cfg, next = $('rNext');
+  onNext = () => { renderMenu(); show('menu'); };
+  if (G.mode === 'level' && won && G.stage < 10){
+    const nx = STAGES[G.stage];
+    next.textContent = '下一关：' + nx.emoji + ' ' + nx.name + ' →';
+    onNext = () => startLevel(Object.assign({}, cfg, { stage: cfg.stage + 1, kinds: SKILL_MAP[cfg.skill].stages[cfg.stage].kinds }));
+  } else if ((G.mode === 'chase' || G.mode === 'boss') && !won){
+    next.textContent = '再试一次 →';
+    onNext = () => startLevel(cfg);
+  } else if (G.mode === 'free'){ next.textContent = '再练一组 →'; onNext = () => startLevel(cfg); }
+  else if (G.mode === 'level'){ next.textContent = '回关卡地图 →'; onNext = () => renderMap(); }
+  else next.textContent = '回主页 →';
+  /* 「再来一次」：错题复习不能照搬原来的题单（那些题上还挂着旧错题，而错题本已被清空），要按错题本重新出题 */
+  const again = $('rAgain');
+  onAgain = () => { if (G.cfg) startLevel(G.cfg); };
+  if (G.mode === 'review'){
+    const left = G.book ? G.book.length : 0;
+    again.textContent = '剩下的错题再复习一遍 →';
+    again.hidden = !left;                                    // 错题本空了就没法再复习
+    onAgain = () => startReview();
+  } else { again.textContent = '再来一次'; again.hidden = false; }
+  sfx(won ? 'win' : 'lose');
+  show('result');
+}
+
+/* ---------- 怎么玩 ---------- */
+function showHelp(first){
+  openOvl('<div class="ovl-title" style="font-size:18px">怎么玩</div><ul class="help-list">' +
+    '<li>题目出来后，用下面的数字键盘打出答案，再按 ✓（电脑上直接敲数字和回车）。</li>' +
+    '<li><b>算对就加速。</b>在目标时间内答对，速度一直往上涨。</li>' +
+    '<li>超过目标时间才开始慢慢减速。<b>闯关不会失败</b>，想多久都行。</li>' +
+    '<li>第一次算错：只给一句方法提示，再试一次。第二次还错：告诉你完整的算法，这道题过几题会再考一遍。</li>' +
+    '<li>连对 3 题冒火 🔥，连对 5 题变火箭 🚀。</li>' +
+    '<li>每过一关换一种座驾：跑步 → 自行车 → 汽车 → … → 恐龙 → 太空飞船。</li></ul>' +
+    '<button class="ovl-btn" data-act="go">' + (first ? '开始吧！' : '知道了') + '</button>');
+  ACT = { go(){ closeOvl(); if (first) lsSet(K.tips, '1'); } };
+}
+function leaveGame(){ clearTimers(); closeOvl(); G.phase = 'idle'; renderMenu(); show('menu'); }
+
+/* ---------- 把各个界面的按钮接上 ---------- */
+function init(){
+  buildPad();
+  /* 主页上带 data-go 的按钮：玩法卡片（.mode-card）和下面的「排行榜」「玩家管理」（.ghost-btn） */
+  document.querySelectorAll('.mode-card[data-go], .ghost-btn[data-go]').forEach(b => b.addEventListener('click', () => {
+    sfx('tap');
+    const go = b.dataset.go;
+    if (go === 'level' || go === 'chase' || go === 'boss'){ pickMode = go; renderSkills(); }
+    else if (go === 'review') renderWrong();
+    else if (go === 'free') renderFree();
+    else if (go === 'board') renderBoard();
+    else if (go === 'players') renderPlayers();
+  }));
+  document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { sfx('tap'); if (b.closest('#map')) renderSkills(); else { renderMenu(); show('menu'); } }));
+  $('switchPlayerBtn').addEventListener('click', () => { sfx('tap'); renderPlayers(); });
+  $('timeRow').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    sfx('tap'); SET.time = b.dataset.time; saveSet(); renderMenu();
+  });
+  $('soundBtn').addEventListener('click', () => { SET.sound = !SET.sound; saveSet(); renderMenu(); sfx('tap'); });
+  $('helpBtn').addEventListener('click', () => { sfx('tap'); showHelp(false); });
+  $('skills').addEventListener('click', e => {
+    const b = e.target.closest('.skill'); if (!b) return;
+    sfx('tap');
+    const id = b.dataset.skill, pr = skillProg(curPlayer().id, id), s = SKILL_MAP[id];
+    if (pickMode === 'boss'){
+      const st = clamp((pr.cleared || 0) + 1, 1, 10);
+      startLevel({ mode: 'boss', skill: id, kinds: s.stages[st - 1].kinds, count: 10, stIdx: Math.min(9, pr.cleared || 0) });
+    } else { mapSkill = id; renderMap(); }
+  });
+  $('map').addEventListener('click', e => {
+    const b = e.target.closest('.stg'); if (!b || b.disabled) return;
+    sfx('tap');
+    const i = +b.dataset.st;
+    startLevel({ mode: pickMode, skill: mapSkill, stage: i + 1, kinds: SKILL_MAP[mapSkill].stages[i].kinds, count: 10 });
+  });
+  $('free').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled || b.id === 'freeStart') return;
+    sfx('tap');
+    if (b.dataset.fs){ FREE.skill = b.dataset.fs; FREE.kinds = {}; renderFree(); }
+    else if (b.dataset.fk){
+      const k = b.dataset.fk;
+      if (FREE.kinds[k]){ if (Object.keys(FREE.kinds).length > 1) delete FREE.kinds[k]; } else FREE.kinds[k] = 1;
+      renderFree();
+    }
+    else if (b.dataset.fn){ FREE.count = +b.dataset.fn; renderFree(); }
+    else if (b.dataset.fv){ FREE.veh = +b.dataset.fv; renderFree(); }
+  });
+  $('freeStart').addEventListener('click', () => {
+    sfx('tap');
+    startLevel({ mode: 'free', skill: FREE.skill, title: '自由练习 · ' + SKILL_MAP[FREE.skill].name, kinds: Object.assign({}, FREE.kinds), count: FREE.count, stIdx: FREE.veh });
+  });
+  $('wrongList').addEventListener('click', toggleRow);
+  $('rWrong').addEventListener('click', toggleRow);
+  $('reviewStart').addEventListener('click', () => { sfx('tap'); startReview(); });
+  $('board').querySelector('.filter-row').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    sfx('tap'); boardTab = b.dataset.tab; renderBoard();
+  });
+  $('playerList').addEventListener('click', e => {
+    const del = e.target.closest('[data-pdel]'), row = e.target.closest('.player-row');
+    if (del){
+      const list = loadPlayers(), p = list.find(x => x.id === del.dataset.pdel);
+      confirmOvl('确定删除玩家「' + p.name + '」吗？进度、错题和成绩都会一起删掉。', '删除', () => {
+        const l2 = loadPlayers().filter(x => x.id !== p.id);
+        savePlayers(l2);
+        ['mr_prog_', 'mr_wrong_', 'mr_bag_'].forEach(pre => { try { localStorage.removeItem(pre + p.id); } catch (err) {} });
+        lsSet(K.cur, curPlayer().id);                 /* 删的要是当前玩家，curPlayer() 已经退回第一个 */
+        lsSet(K.scores, JSON.stringify(lsJSON(K.scores, []).filter(x => x.pid !== p.id)));
+        sfx('ok'); renderPlayers();
+      });
+      return;
+    }
+    if (row && row.dataset.pid !== curPlayer().id){ lsSet(K.cur, row.dataset.pid); sfx('ok'); renderPlayers(); }
+  });
+  $('addPlayerBtn').addEventListener('click', addPlayer);
+  $('newPlayerName').addEventListener('keydown', e => { if (e.key === 'Enter') addPlayer(); });
+  $('gBack').addEventListener('click', () => {
+    sfx('tap');
+    if (ovlOpen()) return;                                    /* 有卡片开着时不叠一层确认框（同 Esc 那条的缘故） */
+    if (G.phase === 'over' || G.phase === 'idle'){ leaveGame(); return; }
+    confirmOvl('要退出这一关吗？这一关的成绩不会保存。', '退出', leaveGame);
+  });
+  $('rNext').addEventListener('click', () => { sfx('tap'); if (onNext) onNext(); });
+  $('rAgain').addEventListener('click', () => { sfx('tap'); if (onAgain) onAgain(); });
+  $('rHome').addEventListener('click', () => { sfx('tap'); renderMenu(); show('menu'); });
+  renderMenu();
+  requestAnimationFrame(tick);
+  if (!lsGet(K.tips, null)) showHelp(true);
+}
+init();
+</script>
+</body>
+</html>
